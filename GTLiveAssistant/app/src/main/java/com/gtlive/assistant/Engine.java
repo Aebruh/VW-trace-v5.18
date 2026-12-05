@@ -133,7 +133,9 @@ public final class Engine {
   check("spine","Patient's spine is damaged.\nPulse: Strong Status: Unconscious\nTemp: 100.4 Operation site: Clean\nIncisions: 2\nScalpel Stitches Anesthetic Sponge",false,"Scalpel");
   check("zero green clean",unknown+"Pulse: Strong Status: Awake\nTemp: 98.6 Operation site: Clean\nIncisions: 0"+tools,true,"Ultrasound");
   check("heart stop","Status: Heart stopped!\nDefibrillator Sponge",false,"Defibrillator");
-  System.out.println("9 game-engine regressions passed");
+  Set<String> clipped=available("Anesth...\nUltraso...\nAntisep...\nAntibio...\nTransfu...\nClamp\nLab Kit");
+  if(!clipped.containsAll(Set.of("Anesthetic","Ultrasound","Antiseptic","Antibiotics","Transfusion","Clamp","Lab Kit")))throw new AssertionError("Clipped tool labels");
+  System.out.println("10 game-engine regressions passed");
  }
  static void check(String name,String raw,boolean green,String want){
   String got=advise(raw,green);if(!want.equals(got))throw new AssertionError(name+": expected "+want+" got "+got);
