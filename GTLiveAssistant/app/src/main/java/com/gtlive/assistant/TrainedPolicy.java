@@ -85,7 +85,7 @@ public final class TrainedPolicy {
   o.d=t.matches(".*operation site\\s*[:;]?\\s*unsanitary.*")?3:t.matches(".*operation site\\s*[:;]?\\s*unclean.*")?2:t.contains("not sanitized")?1:0;
   o.v=Engine.blind(t)?5:t.contains("hard to see your work")?3:0;
   o.mod=t.contains("tough skin")?"tough":t.contains("absolutely filthy")?"filthy":t.contains("hyperactive")?"hyper":t.contains("hemophiliac")?"hemo":t.contains("resistant")?"resistant":"?";
-  o.lab=a.contains("Antibiotics")||t.contains("performed lab work");
+  o.lab=a.contains("Antibiotics")||t.contains("performed lab work")||t.contains("already did lab work")||t.contains("already performed lab work");
   o.scan=!o.k.equals("?")&&!o.k.equals("nose")&&!FLU.contains(o.k);
   o.fix=a.contains("Fix it");o.fixed=fixed(t);
   o.br=Engine.num(Engine.get(t,"(\\d+)\\s+broken"));o.sh=Engine.num(Engine.get(t,"(\\d+)\\s+shattered"));
@@ -98,6 +98,7 @@ public final class TrainedPolicy {
   if(o.k.equals("?")&&o.n==0&&o.bleed>=3&&a.contains("Stitches")&&o.b>=42)return "Stitches";
   if(o.k.equals("?")&&o.n==0&&o.t<100.4&&o.bleed==0&&a.contains("Ultrasound"))return "Ultrasound";
   if(o.g&&!o.fix&&!o.fixed&&!BONE.contains(o.k)&&!FLU.contains(o.k)&&!o.k.equals("?")&&!o.k.equals("nose")&&o.sh==0&&o.t<=100.4&&o.bleed==0)return a.contains("Ultrasound")?"Ultrasound":"Check Fix it";
+  if(o.lab){a=new HashSet<>(a);a.remove("Lab Kit");}
   return rank(o,a);
  }
  public static void main(String[] args){
