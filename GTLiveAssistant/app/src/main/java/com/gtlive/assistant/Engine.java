@@ -13,6 +13,10 @@ public final class Engine {
  static Set<String> available(String raw){
   Set<String> out=new HashSet<>();
   for(String line:norm(raw).split("\\n")){
+   // Expand unambiguous clipped labels in the game tool row only.
+   String clipped=line.trim().replaceAll("[.\\u2026]+","").trim();
+   String[][] aliases={{"anesth","Anesthetic"},{"ultraso","Ultrasound"},{"antisep","Antiseptic"},{"antibio","Antibiotics"},{"transfu","Transfusion"},{"defibri","Defibrillator"}};
+   for(String[] pair:aliases)if(clipped.matches(pair[0]+"[a-z]{0,3}(?:\\s+\\d+)?"))out.add(pair[1]);
    String rest=line.trim();Set<String> seen=new HashSet<>();
    for(String tool:TOOLS)if(Pattern.compile(label(tool)).matcher(line).find()){seen.add(tool);rest=rest.replaceAll(label(tool)," ");}
    if(seen.size()>=2||rest.replaceAll("[0-9\\s!.,:|]","").isEmpty())out.addAll(seen);
