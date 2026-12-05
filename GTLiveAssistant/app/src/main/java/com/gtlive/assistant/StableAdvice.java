@@ -24,8 +24,9 @@ public final class StableAdvice {
  public String next(String raw,boolean green,long now){
   String sig=signature(raw,green);
   Set<String>a=Engine.available(raw);
-  String candidate=Engine.advise(raw,green);
+  String candidate=TrainedPolicy.advise(raw,green);
   if(a.contains(candidate)&&Engine.urgent(raw,candidate)){shown=candidate;pending="";votes=0;state=sig;return shown;}
+  if(candidate.equals("Case ended")){reset();return candidate;}
   if(sig.isEmpty()){shown="";state="";pending="";votes=0;return "Reading stats";}
   if(!a.contains(candidate)){shown="";pending="";votes=0;state=sig;return candidate;}
   boolean changed=!sig.equals(state);
