@@ -5,6 +5,7 @@ public final class StableAdvice {
  private String shown="",pending="",state="";
  private int votes=0;
  private long pendingSince=0;
+ public boolean needsConfirmation(){return votes>0;}
  public void reset(){shown="";pending="";state="";votes=0;pendingSince=0;}
  static String signature(String raw,boolean green){
   String t=Engine.norm(raw).replaceAll("\\s+"," ");
@@ -15,7 +16,7 @@ public final class StableAdvice {
   String temp=Engine.get(t,"temp(?:erature)?\\s*[:\\-]?\\s*(\\d{2,3}(?:\\.\\d+)?)");
   if(pulse.isEmpty()||status.isEmpty()||inc.isEmpty()||temp.isEmpty())return "";
   String bones=Engine.get(t,"bones\\s*:\\s*(\\d+\\s+broken(?:\\s*,\\s*\\d+\\s+shattered)?)");
-  String last=Engine.get(t,"((?:you(?:'ve| have)?\\s+(?:made|mopped|stitched|splinted|scanned|sanitized|cleaned|used|fixed|pinned|gave|applied|failed)|the patient falls into)[^.?!]{0,110})");
+  String last=Engine.get(t,"((?:you(?:'ve| have)?\\s+(?:made|mopped|stitched|splinted|scanned|sanitized|cleaned|used|fixed|pinned|gave|applied|failed)|the patient falls into))");
   boolean ready=Engine.available(raw).contains("Fix it");
   int heat=(int)Math.floor(Double.parseDouble(temp)/2);
   return pulse+"|"+status+"|"+inc+"|"+site+"|"+bones+"|"+green+"|"+ready+"|"+heat+"|"+last;
