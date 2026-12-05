@@ -15,7 +15,7 @@ public class CaptureService extends Service {
  if(panel==null||misses>=2||now-lastLocate>=700){lastLocate=now;boolean[] mask=new boolean[PanelLocator.GW*PanelLocator.GH];for(int gy=0;gy<PanelLocator.GH;gy++)for(int gx=0;gx<PanelLocator.GW;gx++){int off=((gy*h+h/2)/PanelLocator.GH)*stride+((gx*w+w/2)/PanelLocator.GW)*px;if(off+2<b.limit())mask[gy*PanelLocator.GW+gx]=PanelLocator.blue(b.get(off)&255,b.get(off+1)&255,b.get(off+2)&255);}
  int[] found=PanelLocator.locate(mask,PanelLocator.GW,PanelLocator.GH);if(found!=null){int[] next={found[0]*w/PanelLocator.GW,found[1]*h/PanelLocator.GH,found[2]*w/PanelLocator.GW,found[3]*h/PanelLocator.GH};if(panel==null||Math.abs(panel[0]-next[0])+Math.abs(panel[1]-next[1])+Math.abs(panel[2]-next[2])+Math.abs(panel[3]-next[3])>w/50){panel=next;hasHash=false;}}else panel=null;
  }
- if(panel!=null){x=panel[0];y=panel[1];cw=panel[2]-x;ch=panel[3]-y;}else{x=0;y=0;cw=w;ch=h;}
+ if(panel!=null&&misses%3!=2){x=panel[0];y=panel[1];cw=panel[2]-x;ch=panel[3]-y;}else{x=0;y=0;cw=w;ch=h;}
  }
  long hash=0xcbf29ce484222325L;
  for(int yy=y;yy<y+ch;yy+=Math.max(1,ch/80))for(int xx=x;xx<x+cw;xx+=Math.max(1,cw/100)){int off=yy*stride+xx*px;if(off+2<b.limit()){hash=(hash^(b.get(off)&255))*0x100000001b3L;hash=(hash^(b.get(off+1)&255))*0x100000001b3L;hash=(hash^(b.get(off+2)&255))*0x100000001b3L;}}
