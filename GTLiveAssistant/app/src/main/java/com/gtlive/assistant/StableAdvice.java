@@ -3,10 +3,13 @@ import java.util.Set;
 /** Stabilizes game-only recommendations across noisy OCR frames. */
 public final class StableAdvice {
  private String shown="",pending="",state="";
+ private final ReasoningBrain brain=new ReasoningBrain();
+ public String reason(){return brain.reason();}
  private int votes=0;
  private long pendingSince=0;
  public boolean needsConfirmation(){return votes>0;}
- public void reset(){shown="";pending="";state="";votes=0;pendingSince=0;}
+ public void resetDisplay(){shown="";pending="";state="";votes=0;pendingSince=0;}
+ public void reset(){resetDisplay();brain.reset();}
  static String signature(String raw,boolean green){
   String t=Engine.norm(raw).replaceAll("\\s+"," ");
   String pulse=Engine.pulse(t);
@@ -24,7 +27,7 @@ public final class StableAdvice {
  public String next(String raw,boolean green,long now){
   String sig=signature(raw,green);
   Set<String>a=Engine.available(raw);
-  String candidate=TrainedPolicy.advise(raw,green);
+  String candidate=brain.next(raw,green);
   if(a.contains(candidate)&&Engine.urgent(raw,candidate)){shown=candidate;pending="";votes=0;state=sig;return shown;}
   if(candidate.equals("Case ended")){reset();return candidate;}
   if(sig.isEmpty()){shown="";state="";pending="";votes=0;return "Reading stats";}
@@ -35,7 +38,7 @@ public final class StableAdvice {
   if(!candidate.equals(pending)){pending=candidate;votes=1;pendingSince=now;}else votes++;
   if(votes>=2&&now-pendingSince>=35){shown=candidate;pending="";votes=0;return shown;}
   // Do not leave a stale recommendation on screen after a changed state.
-  if(!shown.isEmpty()&&a.contains(shown)&&!candidate.equals("Lab Kit")&&!candidate.equals("Ultrasound"))return shown;
+  // Never retain a conflicting action when the reasoner changes its decision.
   return "Confirming";
  }
 }
