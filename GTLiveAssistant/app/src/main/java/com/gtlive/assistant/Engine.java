@@ -21,6 +21,23 @@ public final class Engine {
  }
  static String legal(Set<String>a,String tool){return a.contains(tool)?tool:"Check "+tool;}
  static String choose(Set<String>a,String... tools){for(String s:tools)if(a.contains(s))return s;return "Check panel";}
+ // Relative game tool units, not actual prices; uncalibrated risk heuristics.
+ static String optionalPrep(Set<String>a,double f,boolean rising,boolean fast,boolean dirty,boolean filthy,boolean poor,int n,int depth,boolean unknown,boolean awake,boolean coming){
+  int remaining=unknown?Math.max(4,9-n):Math.max(1,depth-n)*2+1+n;
+  if(awake||coming)remaining++;
+  double heat=fast?0.7:rising?0.25:dirty?0.15:0.0;
+  double projected=f+heat*remaining;
+  String best="";double bestValue=0;
+  double feverRisk=Math.max(0,projected-103.5)*(fast?1.8:1.0);
+  String fever=a.contains("Antibiotics")?"Antibiotics":"Lab Kit";
+  double feverCost=a.contains("Antibiotics")?1.8:3.6;
+  if(a.contains(fever)&&f>100.4&&feverRisk>feverCost){best=fever;bestValue=feverRisk-feverCost;}
+  double cleanValue=dirty&&n==0&&!filthy?Math.max(0,remaining*0.32+(rising?1.0:0)-1.65):0;
+  if(a.contains("Antiseptic")&&cleanValue>bestValue){best="Antiseptic";bestValue=cleanValue;}
+  double visibilityValue=poor&&n>0?Math.max(0,remaining*0.20-1.5):0;
+  if(a.contains("Sponge")&&visibilityValue>bestValue){best="Sponge";}
+  return best;
+ }
  public static String advise(String raw){return advise(raw,false);}
  public static String advise(String raw,boolean green){
   String t=norm(raw).replaceAll("\\s+"," ");
@@ -76,10 +93,9 @@ public final class Engine {
   if(unknown&&n==0&&broken>0&&shattered==0&&a.contains("Ultrasound"))return "Ultrasound";
   if(nose&&n>0)return legal(a,"Stitches");
   if(shattered>0&&n>0&&a.contains("Pins"))return "Pins";
-  if(f>100.4&&rising&&n==0&&a.contains(fever))return fever;
-  if(dirty&&!filthy&&n==0&&a.contains("Antiseptic"))return "Antiseptic";
+  String prep=optionalPrep(a,f,rising,fast,dirty,filthy,poor,n,depth,unknown,awake,coming);
+  if(!prep.isEmpty())return prep;
   if(awake||coming)return legal(a,"Anesthetic");
-  if(poor&&n>=3)return legal(a,"Sponge");
   if(ready&&a.contains("Lab Kit")&&unknown)return "Lab Kit";
   if(unknown&&n>=5)return choose(a,"Ultrasound","Lab Kit");
   if(!unknown&&n>=depth&&a.contains("Ultrasound"))return "Ultrasound";
