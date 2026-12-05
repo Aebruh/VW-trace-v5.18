@@ -1,4 +1,4 @@
-name: GT Live Assistant V5 RL APK
+name: GT Live Assistant V6 Layout APK
 on:
   push:
     branches: [gt-live-assistant-v5]
@@ -26,13 +26,14 @@ jobs:
         working-directory: GTLiveAssistant
         run: |
           mkdir -p /tmp/gt-engine-test
-          javac -d /tmp/gt-engine-test app/src/main/java/com/gtlive/assistant/Engine.java app/src/main/java/com/gtlive/assistant/StableAdvice.java app/src/main/java/com/gtlive/assistant/TrainedPolicy.java
+          javac -d /tmp/gt-engine-test app/src/main/java/com/gtlive/assistant/Engine.java app/src/main/java/com/gtlive/assistant/StableAdvice.java app/src/main/java/com/gtlive/assistant/TrainedPolicy.java app/src/main/java/com/gtlive/assistant/PanelLocator.java
           java -cp /tmp/gt-engine-test com.gtlive.assistant.Engine
           java -cp /tmp/gt-engine-test com.gtlive.assistant.TrainedPolicy
+          java -cp /tmp/gt-engine-test com.gtlive.assistant.PanelLocator
       - run: gradle --no-daemon assembleDebug
         working-directory: GTLiveAssistant
       - uses: actions/upload-artifact@v4
         with:
-          name: GTLiveAssistant-V5-RL-APK
+          name: GTLiveAssistant-V6-Layout-APK
           path: GTLiveAssistant/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
