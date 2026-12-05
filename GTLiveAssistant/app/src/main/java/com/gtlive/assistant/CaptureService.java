@@ -28,7 +28,7 @@ public class CaptureService extends Service {
   java.util.regex.Pattern p=java.util.regex.Pattern.compile("incisions?\\s*[:\\-]?\\s*(\\d+)",java.util.regex.Pattern.CASE_INSENSITIVE);
   for(Text.TextBlock block:text.getTextBlocks())for(Text.Line line:block.getLines()){
    String s=line.getText();java.util.regex.Matcher m=p.matcher(s);
-   if(!m.find()||m.group(1).equals("0"))continue;
+   if(!m.find())continue;
    int pos=0;
    for(Text.Element el:line.getElements()){
     String token=el.getText();int start=s.indexOf(token,pos);if(start<0)continue;pos=start+token.length();
