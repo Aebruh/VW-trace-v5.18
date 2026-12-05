@@ -21,7 +21,25 @@ public class CaptureService extends Service {
  for(int row=0;row<oh;row++){int off=(y+row*ch/oh)*stride+x*px;b.position(off);b.get(rowBytes,0,cw*px);
  for(int col=0;col<ow;col++){int k=(col*cw/ow)*px;pixels[row*ow+col]=0xff000000|((rowBytes[k]&255)<<16)|((rowBytes[k+1]&255)<<8)|(rowBytes[k+2]&255);}}
  out.setPixels(pixels,0,ow,0,0,ow,oh);
- recognizer.process(InputImage.fromBitmap(out,0)).addOnCompleteListener(task->{try{if(!stopped&&gen==generation){String answer=task.isSuccessful()?Engine.advise(task.getResult().getText()):"OCR failed — check game";publish(answer+" · "+(SystemClock.elapsedRealtime()-now)+"ms");}}finally{out.recycle();busy.set(false);}});
+ recognizer.process(InputImage.fromBitmap(out,0)).addOnCompleteListener(task->{try{if(!stopped&&gen==generation){String answer=task.isSuccessful()?Engine.advise(task.getResult().getText(),greenIncision(task.getResult(),out)):"OCR failed — check game";publish(answer+" · "+(SystemClock.elapsedRealtime()-now)+"ms");}}finally{out.recycle();busy.set(false);}});
  }catch(Exception e){busy.set(false);hasHash=false;publish("Check capture / OCR");}}
+ // Use the color of the actual incision digits rather than the nearby bone counts.
+ static boolean greenIncision(Text text,Bitmap image){
+  java.util.regex.Pattern p=java.util.regex.Pattern.compile("incisions?\\s*[:\\-]?\\s*(\\d+)",java.util.regex.Pattern.CASE_INSENSITIVE);
+  for(Text.TextBlock block:text.getTextBlocks())for(Text.Line line:block.getLines()){
+   String s=line.getText();java.util.regex.Matcher m=p.matcher(s);
+   if(!m.find()||m.group(1).equals("0"))continue;
+   int pos=0;
+   for(Text.Element el:line.getElements()){
+    String token=el.getText();int start=s.indexOf(token,pos);if(start<0)continue;pos=start+token.length();
+    if(start>m.start(1)||pos<m.end(1))continue;
+    Rect r=el.getBoundingBox();if(r==null)continue;
+    int l=r.left+(r.width()*(m.start(1)-start))/Math.max(1,token.length()),rr=r.left+(r.width()*(m.end(1)-start))/Math.max(1,token.length());
+    int count=0;
+    for(int y=Math.max(0,r.top);y<Math.min(image.getHeight(),r.bottom);y++)for(int x=Math.max(0,l);x<Math.min(image.getWidth(),rr);x++){int rgb=image.getPixel(x,y),red=Color.red(rgb),g=Color.green(rgb),b=Color.blue(rgb);if(g>145&&g-red>55&&g-b>35)count++;}
+    if(count>=4)return true;
+   }
+  }return false;
+ }
  @Override public void onDestroy(){stopped=true;if(overlay!=null){try{wm.removeView(overlay);}catch(Exception ignored){}}if(display!=null)display.release();if(reader!=null)reader.close();if(projection!=null)projection.stop();if(recognizer!=null)recognizer.close();if(worker!=null)worker.quitSafely();super.onDestroy();}
 }
