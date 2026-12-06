@@ -202,6 +202,18 @@ public final class MoveEvaluator {
   expect(truckNative+"1 Bones: 4 broken"+truckTools+"\nPins Clamp","Stitches");
   expect(truckNative+"0 Bones: 4 broken"+truckTools,"Splint");
   StableSequence.check();
+  // General structural property, independent of diagnosis name or native wording.
+  for(GameKnowledge.Case disease:GameKnowledge.CASES){
+   for(int remaining=1;remaining<=4;remaining++){
+    for(boolean tough:new boolean[]{false,true}){
+     int access=tough?2:1;
+     String raw="Surg-E\nDiagnosis: "+disease.name()+"\n"+(tough?"The patient exhibits very tough skin.\n":"")+"Pulse: Strong Status: Unconscious\nTemp: 98.6 Operation site: Clean\nIncisions: "+access+" Bones: 0 broken, "+remaining+" shattered\nPins Stitches Scalpel Sponge Anesthetic Splint\nGive up!";
+     var ctx=new KnowledgePlanner.Context(disease,true,false,true,false,0,remaining);
+     Result r=evaluate(raw,"Stitches","adversarial proposed action",ctx);
+     if(r.ranked.stream().anyMatch(x->x.action.equals("Stitches")&&Double.isFinite(x.value)))throw new AssertionError("Lost required access: "+disease.name()+" "+r);
+    }
+   }
+  }
   int checks=0;
   for(GameKnowledge.Case c:GameKnowledge.CASES)for(String st:new String[]{"Awake","Coming to","Unconscious","Near coma","Heart stopped","unreadable"})for(int n:new int[]{0,1,2,5})for(String pulse:new String[]{"Strong","Weak","Extremely weak"}){
    String raw="Diagnosis: "+c.name()+"\nPulse: "+pulse+" Status: "+st+"\nTemp: 99.5 Operation site: Clean\nIncisions: "+n+"\nBones: "+Math.max(0,c.broken())+" broken, "+Math.max(0,c.shattered())+" shattered"+ALL.replace(" Fix it","");
