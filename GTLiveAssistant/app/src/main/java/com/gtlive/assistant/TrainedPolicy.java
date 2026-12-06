@@ -54,7 +54,7 @@ public final class TrainedPolicy {
   if(n>0&&bleed>=3)add(s,a,"clamp",5+bleed*.65+(65-b)*.03,13);
   String best="";double value=Double.NEGATIVE_INFINITY;
   for(Map.Entry<String,Double> e:s.entrySet())if(e.getValue()>value){best=e.getKey();value=e.getValue();}
-  if(best.isEmpty()){if(!scan&&a.contains("Ultrasound"))return "Ultrasound";if(lab&&a.contains("Antibiotics"))return "Antibiotics";if(!lab&&a.contains("Lab Kit"))return "Lab Kit";return "Check objective";}
+  if(best.isEmpty())return "Check objective";
   return ACTION.get(best);
  }
  static String identify(String t){
