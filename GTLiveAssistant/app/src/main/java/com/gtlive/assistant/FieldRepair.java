@@ -16,8 +16,8 @@ public final class FieldRepair {
   Pattern fields=Pattern.compile("(?i)(\\b(?:temp(?:erature)?|incisions?)\\s*[:;\\-]?\\s*)([0-9OoIl|]{1,3}(?:[.,][0-9OoIl|]{1,3})?)(?=\\s|$)");
   Matcher m=fields.matcher(t);StringBuffer b=new StringBuffer();
   while(m.find())m.appendReplacement(b,Matcher.quoteReplacement(m.group(1)+digits(m.group(2))));m.appendTail(b);t=b.toString();
-  m=Pattern.compile("(?i)(?<![a-z0-9])([0-9OoIl|]{1,2})(\\s*[,;:]?\\s+(?:broken|shattered)\\b)").matcher(t);b=new StringBuffer();
-  while(m.find())m.appendReplacement(b,Matcher.quoteReplacement(digits(m.group(1))+m.group(2)));m.appendTail(b);
+  m=Pattern.compile("(?i)(?<![a-z0-9])([0-9OoIl|]{1,2})(\\s*[,;:]?\\s*(?:broken|shattered)\\b)").matcher(t);b=new StringBuffer();
+  while(m.find())m.appendReplacement(b,Matcher.quoteReplacement(digits(m.group(1))+" "+m.group(2).trim()));m.appendTail(b);
   return b.toString();
  }
  static String digits(String s){return s.replace('O','0').replace('o','0').replace('I','1').replace('l','1').replace('|','1');}
@@ -27,6 +27,7 @@ public final class FieldRepair {
   String b=Engine.flat(normalize("Temp: 98.84\nBones: 3 broken, 2 shattered\nStatus: Unconscious"));
   if(!Engine.temp(b).equals("98.84")||!Engine.status(b).equals("unconscious"))throw new AssertionError(b);
   if(!Engine.temp(normalize("Temp: unreadable")).isEmpty())throw new AssertionError("invented field");
-  System.out.println("3 field repair assertions passed");
+  String c=Engine.flat(normalize("Bones: 0broken,4shattered"));if(!Engine.get(c,"(\\d+)\\s+shattered").equals("4"))throw new AssertionError(c);
+  System.out.println("4 field repair assertions passed");
  }
 }
