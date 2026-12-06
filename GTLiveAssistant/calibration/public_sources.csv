@@ -9,3 +9,13 @@ five_min,https://www.youtube.com/watch?v=bU32mLxVlt8,gameplay tutorial,indexed m
 surge,https://github.com/CantFindDev/SurgE,simulator source repository,read README only
 grow_surgery,https://github.com/MrAugu/grow-surgery,simulator source repository,read README only
 role,https://growtopiawiki.com/w/Update:Role_Up!/Surgeon,community role guide,indexed
+tea,https://growtopiawiki.com/w/Tea,item guide,read
+spice,https://growtopia.fandom.com/wiki/Skill_Spice,item guide,read
+stethoscope,https://growtopiawiki.com/w/Stethoscope,item guide,read
+nano,https://growtopiawiki.com/w/Nano_Nurse_Bot,item guide,read
+psu_tips,https://www.psu.com/news/growtopia-ps4-surgery-tips/,historical guide,read
+blog2019,https://growtopiaprofits.blogspot.com/2019/04/the-ultimate-surgery-guide.html,historical guide,read conflicting content
+reddit_fever,https://www.reddit.com/r/growtopia/comments/1g8l6ne/,player report,unverified anecdote
+reddit_fail,https://www.reddit.com/r/growtopia/comments/1w4cdqk/are_some_surgeries_just_bound_to_fail/,player report,unverified anecdote
+surge_patient,https://github.com/CantFindDev/SurgE/blob/Release/core/patient.py,simulator source,inspected blob 09cd039d332ecab14bfc03c6006bce16714e406b
+grow_surgery_patient,https://github.com/MrAugu/grow-surgery/blob/master/modules/patient.js,simulator source,inspected blob ae179f0777ca4771dacc95e7603ec7521c71cf3e
