@@ -16,6 +16,7 @@ public final class MoveEvaluator {
   if(c==null&&!unknown)c=ctx.diagnosis();
   int n=count(t,"incisions?\\s*[:;\\-]?\\s*(\\d+)"),b=count(t,"(\\d+)\\s+broken"),s=count(t,"(\\d+)\\s+shattered");
   if(c!=null&&c.broken()==0&&c.shattered()==0&&!t.contains("bones:")&&b<0&&s<0){b=0;s=0;}
+  if(s<0&&ctx.shattered()>0&&!unknown)s=ctx.shattered();
   if(b<0&&s<0&&ctx.broken()==0&&ctx.shattered()==0&&!t.contains("bones:")&&!unknown){b=0;s=0;}
   return new View(t,p,st,n,b,s,ts.isEmpty()?Double.NaN:Double.parseDouble(ts),st.equals("awake")||st.equals("coming to"),st.equals("unconscious")||st.equals("unconsious")||st.equals("near coma"),t.contains("tough skin"),Engine.visibilityBlocked(t,a),t.contains("hard to see")||t.contains("harder to see"),t.contains("losing blood"),Engine.rapid(t),Engine.fast(t),Engine.rising(t),t.matches(".*operation site\\s*[:;]?\\s*(unsanitary|unclean|not sanitized).*"),ctx.lab()||a.contains("Antibiotics")||t.contains("performed lab work"),!unknown&&(ctx.fixed()||TrainedPolicy.fixed(t)||t.contains("now close the patient up")),!unknown&&ctx.opened(),a.contains("Fix it"),Engine.nativeTitle(t),!unknown&&ctx.unlocked(),c,a);
  }
@@ -33,7 +34,7 @@ public final class MoveEvaluator {
  }
  static Map<String,Double> routes(View v){
   if(v.c==null||v.c.flu()||v.n<0||v.n>12||v.b<0||v.s<0||v.b>16||v.s>16||v.status.isEmpty())return Map.of();
-  KnowledgePlanner.State start=new KnowledgePlanner.State(v.n,v.b,v.s,v.fixed,v.ready,v.opened,v.asleep);
+  KnowledgePlanner.State start=new KnowledgePlanner.State(v.n,v.b,v.s,v.fixed,v.ready||v.unlocked,v.opened||v.nativeGame&&v.tools.contains("Pins")&&v.s>0,v.asleep);
   return KnowledgePlanner.alternatives(start,v.c,v.tough,v.tools);
  }
  static boolean permitted(View v,String a,boolean proposed){
@@ -98,7 +99,9 @@ public final class MoveEvaluator {
    case "Antiseptic" -> {progress=13+(depth(v)>=3?8:0);why="reduce future preparation risk";}
    case "Love Mallet" -> {progress=140;why="remove seasonal complication";}
   }
-  if(Double.isFinite(future)&&Double.isFinite(best)&&!(v.nativeGame&&a.equals("Stitches")&&(v.fixed||v.ready||v.unlocked)))risk+=Math.max(0,future-best)*12;
+  // Compare completion costs, not independent per-tool rewards. An inverse
+  // structural move which adds turns to the shortest path loses its advantage.
+  if(Double.isFinite(future)&&Double.isFinite(best))risk+=Math.max(0,future-best)*(v.nativeGame?28:12);
   if(a.equals("Stitches")&&v.n>0&&!v.fixed&&v.c!=null&&v.c.fix()&&!(v.nativeGame&&(v.ready||v.unlocked)&&!v.tough))risk+=35;
   if(a.equals("Sponge")&&!v.blind&&v.fixed&&v.n>0)risk+=25;
   if(v.rapid&&v.n>0&&!Set.of("Stitches","Clamp","Transfusion","Fix it").contains(a))risk+=12;
@@ -111,7 +114,7 @@ public final class MoveEvaluator {
   double failure=-cost-risk*.5-8-failRisk;
   double value=.25*(.98*success+.02*failure)+.5*(.92*success+.08*failure)+.25*(.8*success+.2*failure);
   // The planner contributes a small tie-break only, not a veto.
-  if(a.equals(proposed))value+=5;
+  if(a.equals(proposed))value+=v.nativeGame&&Double.isFinite(future)?1:5;
   if(a.equals("Sponge")&&!v.blind&&v.n>=3&&v.text.contains("you mopped up the operating site"))value-=10;
   return new Score(a,value,success,failure,future,why);
  }
