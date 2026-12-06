@@ -20,6 +20,7 @@ public final class TrainingSimulator {
   int bleed=clues.contains("rapid bleeding")?3:clues.contains("slow bleeding")?1:clues.contains("bleeding")?2:0;
   int heat=clues.contains("high")?1050:clues.contains("medium")?1020:clues.contains("slight")?1000:clues.contains("near-fever")?1003:986;
   int dirt=clues.contains("unsanitary")?3:clues.contains("dirty")?2:clues.contains("clean")?0:1;
+  if(c.name().equals("Lupus")&&setup.vicious()){b=1;s=0;}
   int phase=ReachableTablebase.phase(c,setup.rules().profile());
   state=new State(new HybridSolver.Patient(0,b,s,phase,0,heat,blood,bleed,clues.contains("poor sight")?1:0,dirt,false,0,false),known||c.name().equals("Nose Job"),0,"Patient prepared");
  }
@@ -35,31 +36,33 @@ public final class TrainingSimulator {
   if(!x.lab())a.add("Lab Kit");else if(x.heat()>986)a.add("Antibiotics");
   if(x.blood()<100)a.add("Transfusion");
   if(x.dirty()>0)a.add("Antiseptic");
-  if(x.sleep()<(setup.hyper()?7:14))a.add("Anesthetic");
+  a.add("Anesthetic"); // exposed even if wasteful or dangerous; policy filters it
   if(x.n()>0||x.bleed()>0)a.add("Stitches");
   if(x.n()>=(setup.tough()?2:1)&&x.bleed()>0)a.add("Clamp");
   if(!state.diagnosed&&x.n()==0&&!c.flu())a.add("Scalpel");
   if(state.diagnosed){
    int gate=setup.tough()?2:1,depth=setup.rules().profile().required();
-   if(x.n()<Math.max(x.phase()==0?depth:0,x.s()>0||setup.tough()&&x.b()>0?gate:0)||x.phase()==1&&setup.tough()&&x.n()<gate)a.add("Scalpel");
-   if(x.n()>=gate&&x.s()>0)a.add("Pins");
+   if(x.n()<Math.max(x.phase()==0?depth:0,x.s()>0?1:setup.tough()&&x.b()>0?gate:0)||x.phase()==1&&setup.tough()&&x.n()<gate)a.add("Scalpel");
+   if(x.n()>=1&&x.s()>0)a.add("Pins");
    if(x.b()>0&&(!setup.tough()||x.n()>=gate))a.add("Splint");
    if(x.phase()==1&&(!setup.tough()||x.n()>=gate))a.add("Fix it");
   }
   return a;
  }
- public State apply(String a){
+ public State apply(String a){return apply(a,null,null);}
+ // Explicit outcomes are used for rule tests and replay, not by the predictor.
+ State apply(String a,Boolean forcedSuccess,Boolean forcedEvent){
   if(!legal().contains(a))throw new IllegalArgumentException("Unavailable "+a);
   var x=state.patient;var c=setup.diagnosis;var z=setup.parameters;
   int n=x.n(),b=x.b(),s=x.s(),p=x.phase(),sleep=x.sleep(),heat=x.heat(),blood=x.blood(),bleed=x.bleed(),sight=x.sight(),dirty=x.dirty(),heart=x.heart();
   boolean lab=x.lab(),dead=false,diagnosed=state.diagnosed;
   double f=Math.min(.95,setup.fail()*(sight>0?z.visibilityFactor:1));
-  boolean success=rng.nextDouble()>=f;String feedback=a+(success?" succeeded":" skill failure");
+  boolean success=forcedSuccess==null?rng.nextDouble()>=f:forcedSuccess;String feedback=a+(success?" succeeded":" skill failure");
   if(success||a.equals("Scalpel"))switch(a){
    case "Ultrasound" -> diagnosed=true;
    case "Lab Kit" -> {lab=true;if(c.flu())diagnosed=true;}
-   case "Scalpel" -> {if(sleep==0)dead=true;n++;bleed=Math.min(3,bleed+(success?1:2));if(p==0&&n>=setup.rules().profile().required())p=c.fix()?1:2;}
-   case "Stitches" -> {if(n>0)n--;bleed=n==0?0:Math.max(0,bleed-1);}
+   case "Scalpel" -> {if(sleep==0)dead=true;else{int gate=setup.tough()?2:1;int need=Math.max(p==0?setup.rules().profile().required():0,Math.max(s>0?1:0,setup.tough()&&(b>0||p==1)?gate:0));if(n>=Math.max(1,need)){bleed=3;feedback="Vital organ: no incision";}else{n++;bleed=Math.min(3,bleed+(success?1:2));if(p==0&&n>=setup.rules().profile().required())p=c.fix()?1:2;}}}
+   case "Stitches" -> {int before=n;if(n>0)n--;bleed=before==1?0:Math.max(0,bleed-2);}
    case "Clamp" -> bleed=Math.max(0,bleed-1);
    case "Pins" -> {s--;b++;}
    case "Splint" -> b--;
@@ -68,13 +71,15 @@ public final class TrainingSimulator {
    case "Sponge" -> sight=Math.max(0,sight-1);
    case "Antiseptic" -> dirty=Math.max(0,dirty-2);
    case "Antibiotics" -> heat=Math.max(986,heat-(setup.resistant()?z.antibiotic/2:z.antibiotic));
-   case "Transfusion" -> blood=Math.min(100,blood+z.transfusion);
+   case "Transfusion" -> {if(blood<90)blood=Math.min(100,blood+z.transfusion);}
    case "Defibrillator" -> heart=0;
   }
   if(!success)switch(a){
-   case "Scalpel","Anesthetic" -> sight=Math.min(2,sight+1);
-   case "Pins" -> {bleed=Math.min(3,bleed+1);if(c.name().equals("Ecto-Bones"))s++;}
-   case "Transfusion" -> dirty=Math.min(3,dirty+1);
+   case "Anesthetic" -> sight=Math.min(2,sight+1);
+   case "Scalpel" -> { /* incision and excess bleeding already applied */ }
+   case "Pins" -> {bleed=Math.min(3,bleed+1);sight=Math.min(2,sight+1);if(c.name().equals("Ecto-Bones")&&(setup.vicious()||rng.nextBoolean()))s++;}
+   case "Splint" -> bleed=Math.min(3,bleed+1);
+   case "Transfusion" -> {dirty=Math.min(3,dirty+1);sight=Math.min(2,sight+1);}
    case "Antibiotics" -> heat+=5;
   }
   if(!a.equals("Anesthetic")||!success)sleep=Math.max(0,sleep-1);
@@ -83,17 +88,21 @@ public final class TrainingSimulator {
   if(setup.filthy()&&rng.nextDouble()<.25)dirty=Math.min(3,dirty+1);
   if((n>0||bleed>0)&&dirty>=2)heat+=z.feverRise;
   if(c.clues().contains("fast fever")&&heat>986&&!a.equals("Antibiotics"))heat+=z.feverRise;
-  if(n>0&&bleed>=2&&!a.equals("Sponge")&&rng.nextDouble()<Math.min(.7,.04*n*bleed))sight=Math.min(2,sight+1);
+  if(bleed>0&&!a.equals("Antiseptic")&&rng.nextDouble()<.04*bleed)dirty=Math.min(3,dirty+1);
+  if((n>0||bleed>0)&&!a.equals("Sponge")&&rng.nextDouble()<Math.min(.7,.025*n+.06*bleed))sight=Math.min(2,sight+1);
   if(heart>0&&--heart==0)dead=true;
-  if(rng.nextDouble()<z.eventRate*(setup.vicious()?2:1))switch(c.name()){
+  if(forcedEvent==null?rng.nextDouble()<z.eventRate*(setup.vicious()?2:1):forcedEvent)switch(c.name()){
    case "Broken Heart" -> {if(x.heart()==0)heart=2;}
    case "Fatty-Liver" -> {if(sleep>0&&x.heart()==0)heart=2;}
    case "Lupus" -> {n++;bleed=Math.min(3,bleed+1);}
-   case "Brainworms" -> {if(p==2&&n>0)p=1;}
+   case "Brainworms" -> {if(p==2)p=1;}
    case "Moldy Guts" -> sight=2;
-   case "Chaos Infection" -> {heat+=10;sleep=0;}
+   case "Chaos Infection" -> {switch(rng.nextInt(5)){case 0->heat+=10;case 1->heat=Math.max(986,heat-10);case 2->{if(x.heart()==0)heart=2;}case 3->sleep=setup.hyper()?4:9;case 4->sleep=0;}}
   }
-  if(blood<=0||heat>=1100||n>12||b>24||s>16)dead=true;
+  if(n>0&&sleep==0){bleed=3;sight=2;}
+  if(c.name().equals("Swallowed a World Lock")&&a.equals("Scalpel")&&n>x.n()){dirty=3;sight=Math.min(2,sight+1);}
+  if(c.name().equals("Moldy Guts")&&setup.vicious()&&!a.equals("Antibiotics"))heat+=z.feverRise;
+  if(blood<=0||heat>1100||n>12||b>24||s>16)dead=true;
   lastAction=a;
   state=new State(new HybridSolver.Patient(n,Math.max(0,b),Math.max(0,s),p,sleep,heat,Math.max(0,blood),bleed,sight,dirty,lab,heart,dead),diagnosed,state.turn+1,feedback);
   return state;
