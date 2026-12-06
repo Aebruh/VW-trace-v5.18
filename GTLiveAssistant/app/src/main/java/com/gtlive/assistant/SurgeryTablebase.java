@@ -34,14 +34,12 @@ public final class SurgeryTablebase {
    add(a,"Scalpel",new State(n+1,b,s,nextPhase,true),110);
   }
   if(!x.sleep&&(n<needed||n>0))add(a,"Anesthetic",new State(n,b,s,phase,true),100);
-  if(s>0&&n>=1&&x.sleep)add(a,"Pins",new State(n,b+1,s-1,phase,true),100);
-  if(b>0&&(!p.tough||n>=g&&x.sleep))add(a,"Splint",new State(n,b-1,s,phase,x.sleep),100);
+  if(s>0&&n>=1)add(a,"Pins",new State(n,b+1,s-1,phase,x.sleep),100);
+  if(b>0&&(!p.tough||n>=g))add(a,"Splint",new State(n,b-1,s,phase,x.sleep),100);
   if(phase==1&&p.button&&(!p.tough||n>=g&&x.sleep))add(a,"Fix it",new State(n,b,s,2,x.sleep),100);
-  // A closure that removes still-required access is not useful: preserve the
-  // prerequisite except when the risk layer explicitly chooses an emergency.
-  int floor=Math.max(s>0?1:0,p.tough&&(b>0||phase==1)?g:0);
-  if(phase==0)floor=Math.max(floor,p.required());
-  if(n>floor&&x.sleep)add(a,"Stitches",new State(n-1,b,s,phase,true),100);
+  // Closing before completion is accessible; a subsequent reopening has
+  // a real cost. Risk search, not the graph, decides when closure is useful.
+  if(n>0)add(a,"Stitches",new State(n-1,b,s,phase,x.sleep),100);
   // A phase-0 state at required depth is an observation contradiction, not an
   // opportunity to hallucinate an unlocked button.
   return a;
