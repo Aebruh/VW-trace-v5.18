@@ -24,8 +24,8 @@ public final class TrainingSimulator {
   state=new State(new HybridSolver.Patient(0,b,s,phase,0,heat,blood,bleed,clues.contains("poor sight")?1:0,dirt,false,0,false),known||c.name().equals("Nose Job"),0,"Patient prepared");
  }
  public State state(){return state;}
- public boolean done(){return state.patient.dead()||state.patient.won()&&state.diagnosed||state.turn>=80;}
- public boolean won(){return state.diagnosed&&state.patient.won();}
+ public boolean done(){return state.patient.dead()||won()||state.turn>=80;}
+ public boolean won(){return state.diagnosed&&state.patient.won()&&(!setup.diagnosis.flu()||state.patient.lab());}
  public Set<String> legal(){
   var x=state.patient;var c=setup.diagnosis;Set<String> a=new LinkedHashSet<>();if(done())return a;
   if(x.sight()>=2){a.add("Sponge");return a;}
@@ -40,7 +40,7 @@ public final class TrainingSimulator {
   if(x.n()>=(setup.tough()?2:1)&&x.bleed()>0)a.add("Clamp");
   if(state.diagnosed){
    int gate=setup.tough()?2:1,depth=setup.rules().profile().required();
-   if(x.n()<Math.max(depth,x.s()>0||setup.tough()&&x.b()>0?gate:0)||x.phase()==1&&setup.tough()&&x.n()<gate)a.add("Scalpel");
+   if(x.n()<Math.max(x.phase()==0?depth:0,x.s()>0||setup.tough()&&x.b()>0?gate:0)||x.phase()==1&&setup.tough()&&x.n()<gate)a.add("Scalpel");
    if(x.n()>=gate&&x.s()>0)a.add("Pins");
    if(x.b()>0&&(!setup.tough()||x.n()>=gate))a.add("Splint");
    if(x.phase()==1&&(!setup.tough()||x.n()>=gate))a.add("Fix it");
@@ -102,6 +102,7 @@ public final class TrainingSimulator {
   if(x.sight()==2&&a.contains("Sponge"))return "Sponge";
   if(x.blood()<=18&&a.contains("Transfusion"))return "Transfusion";
   if(!state.diagnosed){if(a.contains("Ultrasound"))return "Ultrasound";if(a.contains("Lab Kit"))return "Lab Kit";}
+  if(setup.diagnosis.flu()&&!x.lab()&&a.contains("Lab Kit"))return "Lab Kit";
   var choice=HybridSolver.solve(x,setup.rules(),a);
   if(choice!=null)return choice.action();
   if(a.contains("Sponge"))return "Sponge";
