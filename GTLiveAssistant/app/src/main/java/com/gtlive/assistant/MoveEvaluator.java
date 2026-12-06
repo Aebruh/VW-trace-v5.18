@@ -7,17 +7,17 @@ import java.util.*;
 public final class MoveEvaluator {
  public record Score(String action,double value,double success,double failure,double route,String why){}
  public record Result(String action,String explanation,List<Score> ranked){}
- private record View(String text,String pulse,String status,int n,int b,int s,double temp,boolean awake,boolean asleep,boolean tough,boolean blind,boolean poor,boolean bleed,boolean rapid,boolean fast,boolean rising,boolean dirty,boolean lab,boolean fixed,boolean opened,boolean ready,GameKnowledge.Case c,Set<String> tools){}
+ private record View(String text,String pulse,String status,int n,int b,int s,double temp,boolean awake,boolean asleep,boolean tough,boolean blind,boolean poor,boolean bleed,boolean rapid,boolean fast,boolean rising,boolean dirty,boolean lab,boolean fixed,boolean opened,boolean ready,boolean nativeGame,boolean unlocked,GameKnowledge.Case c,Set<String> tools){}
  static int count(String t,String p){String a=Engine.get(t,p);return a.isEmpty()?-1:Integer.parseInt(a);}
  static View view(String raw,KnowledgePlanner.Context ctx){
-  String t=Engine.flat(FieldRepair.normalize(raw)),p=Engine.pulse(t),st=Engine.status(t),ts=Engine.temp(t);
+  raw=Engine.nativeEvidence(FieldRepair.normalize(raw));String t=Engine.flat(raw),p=Engine.pulse(t),st=Engine.status(t),ts=Engine.temp(t);
   Set<String>a=Engine.available(raw);GameKnowledge.Case c=GameKnowledge.identify(t);
   boolean unknown=t.contains("not been diagnosed")||t.contains("undiagnosed")||t.contains("diagnosis: unknown");
   if(c==null&&!unknown)c=ctx.diagnosis();
   int n=count(t,"incisions?\\s*[:;\\-]?\\s*(\\d+)"),b=count(t,"(\\d+)\\s+broken"),s=count(t,"(\\d+)\\s+shattered");
   if(c!=null&&c.broken()==0&&c.shattered()==0&&!t.contains("bones:")&&b<0&&s<0){b=0;s=0;}
   if(b<0&&s<0&&ctx.broken()==0&&ctx.shattered()==0&&!t.contains("bones:")&&!unknown){b=0;s=0;}
-  return new View(t,p,st,n,b,s,ts.isEmpty()?Double.NaN:Double.parseDouble(ts),st.equals("awake")||st.equals("coming to"),st.equals("unconscious")||st.equals("unconsious")||st.equals("near coma"),t.contains("tough skin"),Engine.blind(t),t.contains("hard to see")||t.contains("harder to see"),t.contains("losing blood"),Engine.rapid(t),Engine.fast(t),Engine.rising(t),t.matches(".*operation site\\s*[:;]?\\s*(unsanitary|unclean|not sanitized).*"),ctx.lab()||a.contains("Antibiotics")||t.contains("performed lab work"),!unknown&&(ctx.fixed()||TrainedPolicy.fixed(t)||t.contains("now close the patient up")),!unknown&&ctx.opened(),a.contains("Fix it"),c,a);
+  return new View(t,p,st,n,b,s,ts.isEmpty()?Double.NaN:Double.parseDouble(ts),st.equals("awake")||st.equals("coming to"),st.equals("unconscious")||st.equals("unconsious")||st.equals("near coma"),t.contains("tough skin"),Engine.visibilityBlocked(t,a),t.contains("hard to see")||t.contains("harder to see"),t.contains("losing blood"),Engine.rapid(t),Engine.fast(t),Engine.rising(t),t.matches(".*operation site\\s*[:;]?\\s*(unsanitary|unclean|not sanitized).*"),ctx.lab()||a.contains("Antibiotics")||t.contains("performed lab work"),!unknown&&(ctx.fixed()||TrainedPolicy.fixed(t)||t.contains("now close the patient up")),!unknown&&ctx.opened(),a.contains("Fix it"),Engine.nativeTitle(t),!unknown&&ctx.unlocked(),c,a);
  }
  static int depth(View v){
   if(v.c==null)return -1;
@@ -37,22 +37,29 @@ public final class MoveEvaluator {
   return KnowledgePlanner.alternatives(start,v.c,v.tough,v.tools);
  }
  static boolean permitted(View v,String a,boolean proposed){
+  if(v.blind&&v.tools.contains("Sponge"))return a.equals("Sponge");
   if(v.status.equals("heart stopped"))return a.equals("Defibrillator");
-  if(v.blind)return a.equals("Sponge");
+  if(v.blind)return false;
   if(v.pulse.equals("extremely weak")&&v.tools.contains("Transfusion"))return a.equals("Transfusion");
   if(v.n>0&&v.awake&&v.tools.contains("Anesthetic"))return a.equals("Anesthetic");
   if(v.n==0&&v.rapid&&v.tools.contains("Stitches")&&!v.pulse.equals("weak"))return a.equals("Stitches");
+  // Native UI: once access has been established, close excess incisions
+  // before ordinary repairs. Keep enough access for pins and tough skin.
+  if(v.nativeGame&&v.n>0&&v.asleep&&(v.fixed||v.ready||v.unlocked)&&v.s>=0&&v.tools.contains("Stitches")){
+   int keep=v.tough?((v.s>0||v.b!=0||!v.fixed)?2:0):(v.s>0?1:0);
+   if(v.n>keep&&Set.of("Scalpel","Pins","Splint","Fix it","Stitches").contains(a))return a.equals("Stitches");
+  }
   return switch(a){
    case "Defibrillator" -> false;
    case "Sponge" -> v.poor;
    case "Anesthetic" -> v.awake&&(v.n>0||v.n>=0&&needAccess(v)||proposed);
-   case "Scalpel" -> v.asleep&&v.n>=0&&(!v.fixed&&!v.ready&&(needAccess(v)||proposed&&v.c!=null&&v.n<depth(v))||v.s>0&&v.n<(v.tough?2:1)||v.tough&&v.b>0&&v.n<2);
+   case "Scalpel" -> v.asleep&&v.n>=0&&(!v.fixed&&!v.ready&&!(v.nativeGame&&v.unlocked&&!v.tough)&&(needAccess(v)||proposed&&v.c!=null&&v.n<depth(v))||v.s>0&&v.n<(v.tough?2:1)||v.tough&&v.b>0&&v.n<2);
    case "Stitches" -> v.n==0&&v.bleed||v.n>0&&v.asleep&&(v.s<=0||v.n>(v.tough?2:1))&&
       (!v.tough||v.n>2||v.b==0&&v.s==0&&(!v.ready||v.fixed))&&
       (v.fixed||v.c!=null&&!v.c.fix()||v.rapid&&v.n>1&&!v.tools.contains("Clamp"));
    case "Pins" -> v.asleep&&v.n>=(v.tough?2:1)&&(v.s>0||v.s<0&&proposed);
-   case "Splint" -> (v.b>0||v.b<0&&proposed)&&(!v.tough||v.n>=2&&v.asleep);
-   case "Fix it" -> v.ready&&!v.fixed&&v.asleep&&v.n>=0&&(!v.tough||v.n>=2);
+   case "Splint" -> (v.b>0||v.b<0&&proposed)&&(!v.tough||v.n>=2&&v.asleep)&&(!v.nativeGame||v.tough||v.n==0||!v.tools.contains("Stitches"));
+   case "Fix it" -> v.ready&&!v.fixed&&(v.asleep||v.nativeGame&&!v.tough&&v.n==0&&!v.status.isEmpty())&&v.n>=0&&(!v.tough||v.n>=2);
    case "Ultrasound" -> v.c==null&&!v.fixed;
    case "Lab Kit" -> !v.lab&&(v.fast||v.rising||v.temp>100.4||v.c!=null&&v.c.flu());
    case "Antibiotics" -> v.lab&&(v.temp>100.4||v.fast&&v.temp>=100||v.c!=null&&v.c.flu()&&(v.rising||Double.isNaN(v.temp)));
@@ -71,7 +78,7 @@ public final class MoveEvaluator {
    case "Sponge" -> {progress=v.blind?240:v.n>=3?8:v.n>=1?30:16;why=v.blind?"restore mandatory visibility":"optional visibility; deep incisions reduce lasting benefit";}
    case "Anesthetic" -> {progress=v.n>0?210:44;why="enable safe opening or closure";}
    case "Scalpel" -> {progress=48;risk=4+(v.rapid?20:0)+(v.text.contains("hemophiliac")?5:0);failRisk=12;why="unlock required access";}
-   case "Stitches" -> {progress=v.n==0?95:50;risk=v.n>0&&v.s>0&&v.n<=(v.tough?2:1)?80:0;why="reduce bleeding and close access";}
+   case "Stitches" -> {progress=v.n==0?95:v.nativeGame&&(v.fixed||v.ready||v.unlocked)?85:50;risk=v.n>0&&v.s>0&&v.n<=(v.tough?2:1)?80:0;why="reduce bleeding and close access";}
    case "Pins" -> {progress=48+(v.s>0?4:0);risk=v.rapid?9:0;failRisk=8;why="convert shattered bone";}
    case "Splint" -> {progress=45;risk=v.n>0?8:0;why="remove broken bone";}
    case "Fix it" -> {progress=66;failRisk=6;why="complete unlocked main objective";}
@@ -83,8 +90,8 @@ public final class MoveEvaluator {
    case "Antiseptic" -> {progress=13+(depth(v)>=3?8:0);why="reduce future preparation risk";}
    case "Love Mallet" -> {progress=140;why="remove seasonal complication";}
   }
-  if(Double.isFinite(future)&&Double.isFinite(best))risk+=Math.max(0,future-best)*12;
-  if(a.equals("Stitches")&&v.n>0&&!v.fixed&&v.c!=null&&v.c.fix())risk+=35;
+  if(Double.isFinite(future)&&Double.isFinite(best)&&!(v.nativeGame&&a.equals("Stitches")&&(v.fixed||v.ready||v.unlocked)))risk+=Math.max(0,future-best)*12;
+  if(a.equals("Stitches")&&v.n>0&&!v.fixed&&v.c!=null&&v.c.fix()&&!(v.nativeGame&&(v.ready||v.unlocked)&&!v.tough))risk+=35;
   if(a.equals("Sponge")&&!v.blind&&v.fixed&&v.n>0)risk+=25;
   if(v.rapid&&v.n>0&&!Set.of("Stitches","Clamp","Transfusion","Fix it").contains(a))risk+=12;
   if(v.fast&&Double.isFinite(v.temp)&&v.temp>=102&&!Set.of("Lab Kit","Antibiotics").contains(a))risk+=25;
