@@ -17,7 +17,7 @@ public final class MoveEvaluator {
   int n=count(t,"incisions?\\s*[:;\\-]?\\s*(\\d+)"),b=count(t,"(\\d+)\\s+broken"),s=count(t,"(\\d+)\\s+shattered");
   if(c!=null&&c.broken()==0&&c.shattered()==0&&!t.contains("bones:")&&b<0&&s<0){b=0;s=0;}
   if(b<0&&s<0&&ctx.broken()==0&&ctx.shattered()==0&&!t.contains("bones:")&&!unknown){b=0;s=0;}
-  return new View(t,p,st,n,b,s,ts.isEmpty()?Double.NaN:Double.parseDouble(ts),st.equals("awake")||st.equals("coming to"),st.equals("unconscious")||st.equals("unconsious")||st.equals("near coma"),t.contains("tough skin"),Engine.blind(t),t.contains("hard to see")||t.contains("harder to see"),t.contains("losing blood"),Engine.rapid(t),Engine.fast(t),Engine.rising(t),t.matches(".*operation site\\s*[:;]?\\s*(unsanitary|unclean|not sanitized).*"),ctx.lab()||a.contains("Antibiotics")||t.contains("performed lab work"),!unknown&&(ctx.fixed()||t.contains("now close the patient up")||t.contains("you fixed")),!unknown&&ctx.opened(),a.contains("Fix it"),c,a);
+  return new View(t,p,st,n,b,s,ts.isEmpty()?Double.NaN:Double.parseDouble(ts),st.equals("awake")||st.equals("coming to"),st.equals("unconscious")||st.equals("unconsious")||st.equals("near coma"),t.contains("tough skin"),Engine.blind(t),t.contains("hard to see")||t.contains("harder to see"),t.contains("losing blood"),Engine.rapid(t),Engine.fast(t),Engine.rising(t),t.matches(".*operation site\\s*[:;]?\\s*(unsanitary|unclean|not sanitized).*"),ctx.lab()||a.contains("Antibiotics")||t.contains("performed lab work"),!unknown&&(ctx.fixed()||TrainedPolicy.fixed(t)||t.contains("now close the patient up")),!unknown&&ctx.opened(),a.contains("Fix it"),c,a);
  }
  static int depth(View v){
   if(v.c==null)return -1;
@@ -53,7 +53,7 @@ public final class MoveEvaluator {
    case "Pins" -> v.asleep&&v.n>=(v.tough?2:1)&&(v.s>0||v.s<0&&proposed);
    case "Splint" -> (v.b>0||v.b<0&&proposed)&&(!v.tough||v.n>=2&&v.asleep);
    case "Fix it" -> v.ready&&!v.fixed&&v.asleep&&v.n>=0&&(!v.tough||v.n>=2);
-   case "Ultrasound" -> v.c==null;
+   case "Ultrasound" -> v.c==null&&!v.fixed;
    case "Lab Kit" -> !v.lab&&(v.fast||v.rising||v.temp>100.4||v.c!=null&&v.c.flu());
    case "Antibiotics" -> v.lab&&(v.temp>100.4||v.fast&&v.temp>=100||v.c!=null&&v.c.flu()&&(v.rising||Double.isNaN(v.temp)));
    case "Transfusion" -> v.pulse.equals("weak")||v.pulse.equals("steady")&&(v.rapid||v.bleed&&v.text.contains("hemophiliac"));
@@ -68,7 +68,7 @@ public final class MoveEvaluator {
   double future=routes.getOrDefault(a,Double.NaN),progress=0,risk=0,failRisk=0;String why="";
   switch(a){
    case "Defibrillator" -> {progress=250;why="restart game heart";}
-   case "Sponge" -> {progress=v.blind?240:v.n>=1?30:16;why="restore visibility";}
+   case "Sponge" -> {progress=v.blind?240:v.n>=3?8:v.n>=1?30:16;why=v.blind?"restore mandatory visibility":"optional visibility; deep incisions reduce lasting benefit";}
    case "Anesthetic" -> {progress=v.n>0?210:44;why="enable safe opening or closure";}
    case "Scalpel" -> {progress=48;risk=4+(v.rapid?20:0)+(v.text.contains("hemophiliac")?5:0);failRisk=12;why="unlock required access";}
    case "Stitches" -> {progress=v.n==0?95:50;risk=v.n>0&&v.s>0&&v.n<=(v.tough?2:1)?80:0;why="reduce bleeding and close access";}
@@ -95,6 +95,7 @@ public final class MoveEvaluator {
   double value=.25*(.98*success+.02*failure)+.5*(.92*success+.08*failure)+.25*(.8*success+.2*failure);
   // The planner contributes a small tie-break only, not a veto.
   if(a.equals(proposed))value+=5;
+  if(a.equals("Sponge")&&!v.blind&&v.n>=3&&v.text.contains("you mopped up the operating site"))value-=10;
   return new Score(a,value,success,failure,future,why);
  }
  static Result evaluate(String raw,String proposed,String reason,KnowledgePlanner.Context ctx){
@@ -125,6 +126,9 @@ public final class MoveEvaluator {
   expect("Diagnosis: Broken Leg\nPulse: Strong Status: Unconscious\nTemp: 98.6\nIncisions: 1\nBones: 0 broken, 1 shattered"+ALL.replace(" Fix it",""),"Pins");
   expect("Diagnosis: Brain Tumor\nPulse: Strong Status: Unconscious\nTemp: 98.6\nIncisions: 5"+ALL,"Fix it");
   expect("Diagnosis: Heart Attack\nPulse: Strong Status: Heart stopped\nTemp: 98.6\nIncisions: 2"+ALL,"Defibrillator");
+  expect("Surg-E\nPatient has a brain tumor, deep inside.\nPulse: Strong Status: Unconscious\nTemp: 98.6 Operation site: Unclean\nYou can't see what you are doing!\nIncisions: 4\nYou've made a neat incision.\n156\nSponge\nGive up!","Sponge");
+  expect("Surg-E\nYou excised the tumor!\nPulse: Steady Status: Unconscious\nTemp: 101.3 Operation site: Unsanitary\nYou can't see what you are doing!\nIncisions: 5\nPatient is losing blood slowly.\nYou performed lab work on the patient, and have antibiotics at the ready.\n151\nSponge\nGive up!","Sponge");
+  expect("Surg-E\nYou excised the tumor!\nPulse: Steady Status: Unconscious\nTemp: 99 Operation site: Unsanitary\nIt is becoming harder to see your work.\nIncisions: 5\nPatient is losing blood slowly.\nYou mopped up the operating site.\nSponge Stitches Scalpel Anesthetic Ultrasound Clamp\nGive up!","Stitches");
   int checks=0;
   for(GameKnowledge.Case c:GameKnowledge.CASES)for(String st:new String[]{"Awake","Coming to","Unconscious","Near coma","Heart stopped","unreadable"})for(int n:new int[]{0,1,2,5})for(String pulse:new String[]{"Strong","Weak","Extremely weak"}){
    String raw="Diagnosis: "+c.name()+"\nPulse: "+pulse+" Status: "+st+"\nTemp: 99.5 Operation site: Clean\nIncisions: "+n+"\nBones: "+Math.max(0,c.broken())+" broken, "+Math.max(0,c.shattered())+" shattered"+ALL.replace(" Fix it","");
@@ -136,6 +140,6 @@ public final class MoveEvaluator {
    if(r.ranked.size()!=14)throw new AssertionError("not all visible actions considered");
    checks++;
   }
-  System.out.println("9 move preference fixtures and "+checks+" cross-state action ranking invariants passed");
+  System.out.println("12 move preference fixtures and "+checks+" cross-state action ranking invariants passed");
  }
 }
