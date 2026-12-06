@@ -54,12 +54,11 @@ public final class ReasoningSupervisor {
   }
   // Independent progress path when the structural search cannot produce a move.
   // It must not invent a diagnosis, bone count, or sleep state.
-  if(temp>=102.5&&Engine.rising(t)&&a.contains(lab?"Antibiotics":"Lab Kit"))return new Decision(lab?"Antibiotics":"Lab Kit","Supervisor: fever objective independent of missing field");
+  if(temp>=100.4&&Engine.rising(t)&&a.contains(lab?"Antibiotics":"Lab Kit"))return new Decision(lab?"Antibiotics":"Lab Kit","Supervisor: fever objective independent of missing field");
   if(unknown&&a.contains("Ultrasound"))return new Decision("Ultrasound","Supervisor: resolve unknown diagnosis");
-  if(a.contains("Fix it")&&asleep&&n>=0)return new Decision("Fix it","Supervisor: visible unlocked objective");
+  if(a.contains("Fix it")&&asleep&&n>=0&&!reason.toLowerCase(Locale.ROOT).contains("complete")&&!t.contains("now close the patient up"))return new Decision("Fix it","Supervisor: visible unlocked objective");
   if(n==0&&Engine.rapid(t)&&a.contains("Stitches"))return new Decision("Stitches","Supervisor: initial bleeding");
-  if(n==0&&awake&&p.equals("strong")&&GameKnowledge.identify(t)!=null&&GameKnowledge.identify(t).depth()>0&&a.contains("Anesthetic")&&!reason.contains("fixed"))
-   return new Decision("Anesthetic","Supervisor: known opening prerequisite");
+
   return new Decision(proposed,"Evidence required: "+reason);
  }
  public static void main(String[]args){
