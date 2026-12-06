@@ -131,6 +131,27 @@ public final class KnowledgePlanner {
      (pulse.equals("strong")||pulse.equals("steady"))&&!bleed&&!poor&&temp<=100.4&&
      (!dirty||t.contains("you disinfected the operating site"))&&a.contains("Anesthetic"))
    return out("Anesthetic","Prepare diagnosed open-depth objective");
+  // Plan the prefix common to every plausible bone count. Do not require an
+  // exact count until an action actually depends on it.
+  boolean depthOnly=c.name().equals("Broken Everything")||c.name().equals("Nose Job");
+  int requiredDepth=Math.max(c.depth(),tough&&(c.fix()||c.broken()!=0||c.shattered()!=0)?2:0);
+  boolean needsDepth=(c.fix()&&!fixed&&!unlocked&&!ready||depthOnly&&!opened)&&n<requiredDepth;
+  if((b<0||s<0)&&needsDepth&&!pulse.isEmpty()&&!st.isEmpty()&&!Double.isNaN(temp)){
+   if(st.equals("awake")||st.equals("coming to"))return pick(a,"Anesthetic","Partial observation: common objective prefix; bone count can wait");
+   if(asleep)return pick(a,"Scalpel","Partial observation: known required depth; bone count can wait");
+  }
+  if((b<0||s<0)&&ready&&!fixed&&a.contains("Fix it")&&asleep)return out("Fix it","Partial observation: explicitly unlocked main objective");
+  if((b<0||s<0)&&n>=0&&!pulse.isEmpty()&&!st.isEmpty()&&!Double.isNaN(temp)){
+   int gate=tough?2:1;
+   if(s>0){
+    if(n>=gate&&a.contains("Pins")&&asleep)return out("Pins","Partial observation: confirmed shattered bone");
+    if(n<gate&&asleep&&a.contains("Scalpel"))return out("Scalpel","Partial observation: access for confirmed shattered bone");
+    if(n<gate&&!asleep&&a.contains("Anesthetic"))return out("Anesthetic","Partial observation: prepare confirmed bone objective");
+   }
+   if(s==0&&b>0&&(!tough||n>=2)&&a.contains("Splint"))return out("Splint","Partial observation: confirmed broken bone");
+   if(s==0&&n>0&&asleep&&(fixed||!c.fix())&&a.contains("Stitches")&&(!tough||b==0))
+    return out("Stitches","Partial observation: no shattered bones, close access");
+  }
   if(b<0){if(c.broken()==0&&c.shattered()==0)b=0;else return out("Reading bones","Bone count required");}
   if(s<0){if(c.shattered()==0)s=0;else if(b==0&&t.contains("no broken or shattered bones"))s=0;else return out("Reading bones","Shattered count required");}
   if(b>30||s>30)return out("Reading bones","Implausible OCR count");
@@ -218,7 +239,15 @@ public final class KnowledgePlanner {
   String truck="Diagnosis: Broken Everything\nPulse: Strong Status: Unconscious\nTemp: 99 Operation site: Unsanitary\nIncisions: ";
   eq(k.next(truck+"0\nBones: 0 broken, 4 shattered\nPatient's fever is slowly rising.\nYou gave the patient anesthetic."+screen,false),"Scalpel");
   eq(k.next(truck+"1\nBones: 0 broken, 4 shattered"+screen+"\nPins",false),"Scalpel","Pins");
-  System.out.println(tests+" complete deterministic game-plan simulations and 17 observation assertions passed");
+  k.reset();
+  String missing="\nSponge Anesth... Stitches Scalpel Ultraso... Antisep...\nLab Kit Transfu... Splint";
+  eq(k.next("Diagnosis: Broken Everything\nPulse: Strong Status: Awake\nTemp: 98.6 Operation site: Unsanitary\nIncisions: 0\nBones: 0 broken, unreadable\nYou mopped up the operating site."+missing,false),"Anesthetic");
+  eq(k.next("Diagnosis: Broken Everything\nPulse: Strong Status: Unconscious\nTemp: 99 Operation site: Unsanitary\nIncisions: 0\nBones: 0 broken, unreadable\nYou gave the patient anesthetic."+missing,false),"Scalpel");
+  k.reset();
+  eq(k.next("Diagnosis: Serious Trauma\nPulse: Strong Status: Unconscious\nTemp: 99 Operation site: Unsanitary\nIncisions: 0\nBones: 2 broken, unreadable\nYou gave the patient anesthetic."+missing,false),"Scalpel");
+  eq(k.next("Diagnosis: Serious Trauma\nPulse: Strong Status: Unconscious\nTemp: 99.2 Operation site: Unsanitary\nIncisions: 1\nBones: unreadable"+missing,false),"Scalpel");
+  eq(k.next("Diagnosis: Serious Trauma\nPulse: Strong Status: Unconscious\nTemp: 99.4 Operation site: Unsanitary\nIncisions: 2\nBones: unreadable"+missing+"\nFix it",true),"Fix it");
+  System.out.println(tests+" complete deterministic game-plan simulations and 22 observation assertions passed");
  }
  static void eq(String got,String... want){if(!Arrays.asList(want).contains(got))throw new AssertionError("Expected "+Arrays.toString(want)+" got "+got);}
 }
