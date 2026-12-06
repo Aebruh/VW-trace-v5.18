@@ -12,13 +12,32 @@ public final class LayoutReader {
  static String read(Text result){
   List<Text.Line> lines=new ArrayList<>();
   for(Text.TextBlock b:result.getTextBlocks())lines.addAll(b.getLines());
-  lines.sort(Comparator.comparingInt(l->l.getBoundingBox()==null?0:l.getBoundingBox().top));
+  // Sort by visual row, then horizontal position. OCR often splits colored
+  // numbers from their labels into separate blocks.
+  lines.sort(Comparator.comparingInt(l->l.getBoundingBox()==null?0:l.getBoundingBox().centerY()));
+  List<List<Text.Line>> rows=new ArrayList<>();
+  for(Text.Line line:lines){
+   Rect a=line.getBoundingBox();
+   List<Text.Line> row=rows.isEmpty()?null:rows.get(rows.size()-1);
+   Rect b=row==null?null:row.get(0).getBoundingBox();
+   if(a==null||b==null||Math.abs(a.centerY()-b.centerY())>Math.max(3,Math.min(a.height(),b.height())*0.6f)){
+    row=new ArrayList<>();rows.add(row);
+   }
+   row.add(line);
+  }
+  List<String> visual=new ArrayList<>();
+  for(List<Text.Line> row:rows){
+   row.sort(Comparator.comparingInt(l->l.getBoundingBox()==null?0:l.getBoundingBox().left));
+   StringBuilder joined=new StringBuilder();
+   for(Text.Line l:row)joined.append(l.getText()).append(' ');
+   visual.add(expand(joined.toString().trim()));
+  }
   int start=-1,end=-1;
-  for(int i=0;i<lines.size();i++){String s=Engine.flat(lines.get(i).getText());
+  for(int i=0;i<visual.size();i++){String s=Engine.flat(visual.get(i));
    if(start<0&&(s.contains("pulse")||s.contains("incisions")||s.contains("surgery failed")||s.contains("surgery successful")))start=i;
    if(s.contains("give up")){end=i;break;}
   }
-  if(start<0)return result.getText();
+  if(start<0)return FieldRepair.normalize(result.getText());
   if(end<0)end=lines.size()-1;
   StringBuilder b=new StringBuilder();
   for(int i=Math.max(0,start-6);i<=end;i++)b.append(expand(lines.get(i).getText())).append('\n');
@@ -30,6 +49,6 @@ public final class LayoutReader {
    for(String tool:Engine.TOOLS){String p=Engine.label(tool);if(java.util.regex.Pattern.compile(p,java.util.regex.Pattern.CASE_INSENSITIVE).matcher(s).find()){labels.add(tool);rest=rest.replaceAll("(?i)"+p," ");}}
    if(!labels.isEmpty()&&rest.replaceAll("[\\s\\d!.,:|…]","").isEmpty())for(String tool:labels)b.append(tool).append('\n');
   }
-  return b.toString();
+  return FieldRepair.normalize(b.toString());
  }
 }
