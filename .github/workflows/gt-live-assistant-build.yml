@@ -1,7 +1,7 @@
-name: GT Live Assistant V10 Objective APK
+name: GT Live Assistant V11 Knowledge APK
 on:
   push:
-    branches: [gt-live-assistant-v10]
+    branches: [gt-live-assistant-v11]
     paths: ['GTLiveAssistant/**', '.github/workflows/gt-live-assistant-build.yml']
   workflow_dispatch:
 permissions:
@@ -26,16 +26,18 @@ jobs:
         working-directory: GTLiveAssistant
         run: |
           mkdir -p /tmp/gt-engine-test
-          javac -d /tmp/gt-engine-test app/src/main/java/com/gtlive/assistant/Engine.java app/src/main/java/com/gtlive/assistant/StableAdvice.java app/src/main/java/com/gtlive/assistant/TrainedPolicy.java app/src/main/java/com/gtlive/assistant/PanelLocator.java app/src/main/java/com/gtlive/assistant/ReasoningBrain.java
+          javac -d /tmp/gt-engine-test app/src/main/java/com/gtlive/assistant/Engine.java app/src/main/java/com/gtlive/assistant/StableAdvice.java app/src/main/java/com/gtlive/assistant/TrainedPolicy.java app/src/main/java/com/gtlive/assistant/PanelLocator.java app/src/main/java/com/gtlive/assistant/ReasoningBrain.java app/src/main/java/com/gtlive/assistant/GameKnowledge.java app/src/main/java/com/gtlive/assistant/KnowledgePlanner.java
           java -cp /tmp/gt-engine-test com.gtlive.assistant.Engine
           java -cp /tmp/gt-engine-test com.gtlive.assistant.TrainedPolicy
           java -cp /tmp/gt-engine-test com.gtlive.assistant.PanelLocator
           java -cp /tmp/gt-engine-test com.gtlive.assistant.ReasoningBrain
+          java -cp /tmp/gt-engine-test com.gtlive.assistant.GameKnowledge
+          java -cp /tmp/gt-engine-test com.gtlive.assistant.KnowledgePlanner
           java -cp /tmp/gt-engine-test com.gtlive.assistant.StableAdvice
       - run: gradle --no-daemon assembleDebug
         working-directory: GTLiveAssistant
       - uses: actions/upload-artifact@v4
         with:
-          name: GTLiveAssistant-V10-Objective-APK
+          name: GTLiveAssistant-V11-Knowledge-APK
           path: GTLiveAssistant/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
