@@ -88,7 +88,7 @@ final class FlightRecorder {
    r.event("tap_requested","Stitches","dispatch");r.event("gesture_result","Stitches","completed");
    r.waitFor("Waiting for changed game state");r.waitFor("Waiting for changed game state");
    r.terminal("surgery successful");
-   String s=java.nio.file.Files.readString(f.toPath());
+   String s=new String(java.nio.file.Files.readAllBytes(f.toPath()),java.nio.charset.StandardCharsets.UTF_8);
    if(s.contains("private")||s.contains("123456")||!s.contains(",Stitches,incision,true,true,Brain Tumor")||!s.contains(",terminal,,completed,")||s.lines().count()!=7)throw new AssertionError(s);
    int cols=HEADER.split(",",-1).length;
    for(String line:s.split("\n"))if(line.split(",",-1).length!=cols)throw new AssertionError("column mismatch "+line);
