@@ -49,6 +49,7 @@ public final class MoveEvaluator {
    int keep=v.tough?((v.s>0||v.b!=0||!v.fixed)?2:0):(v.s>0?1:0);
    if(v.n>keep&&Set.of("Scalpel","Pins","Splint","Fix it","Stitches").contains(a))return a.equals("Stitches");
   }
+  if(v.nativeGame&&v.asleep&&v.s>0&&v.n>=(v.tough?2:1)&&v.tools.contains("Pins")&&(v.fixed||v.ready||v.unlocked)&&Set.of("Scalpel","Splint","Fix it","Stitches","Pins").contains(a))return a.equals("Pins");
   return switch(a){
    case "Defibrillator" -> false;
    case "Sponge" -> v.poor;
@@ -161,6 +162,19 @@ public final class MoveEvaluator {
   String nativeTools="\nSponge Anesthetic Stitches Scalpel Antiseptic\nAntibiotics Transfusion Splint Pins Clamp\nGive up!";
   expect("Surg-E\nThe patient has an antibiotic-resistant infection.\nYou repaired the disc!\nPulse: Strong Status: Unconscious\nTemp: 99.56 Operation site: Unsanitary\nIncisions: 3\nYou mopped up the operating site."+nativeTools,"Stitches");
   expect("Surg-E\nYou treated the source of the infection!\nPulse: Steady Status: Unconscious\nTemp: 98.6 Operation site: Unsanitary\nIt is becoming hard to see your work.\nIncisions: 2\nYou've made a neat incision."+nativeTools,"Stitches");
+  String nativeBlocked="Surg-E\nYou cauterized it.\nPulse: Steady Status: ";
+  expect(nativeBlocked+"Unconscious\nTemp: 98.6 Operation site: Unsanitary\nYou can't see what you are doing!\nIncisions: 3\nYou shocked the patient back to life!\n105\nSponge\nGive up!","Sponge");
+  expect(nativeBlocked+"Unconscious\nTemp: 101.3 Operation site: Unsanitary\nYou can't see what you are doing!\nIncisions: 3 Bones: 1 broken, 1 shattered\nPatient is losing blood slowly.\nPatient's fever is slowly rising.\nYou pinned a shattered bone together. Don't forget to splint it!\n110\nSponge\nGive up!","Sponge");
+  expect(nativeBlocked+"Heart stopped!\nTemp: 99.56 Operation site: Unsanitary\nYou can't see what you are doing!\nIncisions: 3 Bones: 4 broken\nPatient is losing blood slowly.\nThe patient's heart has stopped!\n122\nSponge\nGive up!","Sponge");
+  expect(nativeBlocked+"Unconscious\nTemp: 98.6 Operation site: Unsanitary\nIncisions: 3\nYou mopped up the operating site."+nativeTools,"Stitches");
+  expect(nativeBlocked+"Unconscious\nTemp: 98.6 Operation site: Unsanitary\nIncisions: 3 Bones: 4 broken"+nativeTools,"Stitches");
+  expect(nativeBlocked+"Unconscious\nTemp: 98.6 Operation site: Unsanitary\nIncisions: 0 Bones: 4 broken"+nativeTools,"Splint");
+  expect(nativeBlocked+"Heart stopped!\nTemp: 98.6 Operation site: Unsanitary\nIncisions: 3\nDefibrillator"+nativeTools,"Defibrillator");
+  expect(nativeBlocked+"Unconscious\nTemp: 98.6 Operation site: Unsanitary\nIncisions: 1 Bones: 1 broken, 1 shattered"+nativeTools,"Pins");
+  expect("Surg-E\nDiagnosis: Massive Trauma\nPulse: Strong Status: Unconscious\nTemp: 98.6 Operation site: Clean\nIncisions: 3 Bones: 3 broken, 2 shattered\nFix it"+nativeTools,"Stitches");
+  expect("Surg-E\nDiagnosis: Massive Trauma\nPulse: Strong Status: Unconscious\nTemp: 98.6 Operation site: Clean\nIncisions: 1 Bones: 3 broken, 2 shattered\nFix it"+nativeTools,"Pins");
+  expect("Surg-E\nDiagnosis: Massive Trauma\nPulse: Strong Status: Unconscious\nTemp: 98.6 Operation site: Clean\nIncisions: 0 Bones: 5 broken\nFix it"+nativeTools,"Fix it");
+  expect("Surg-E\nDiagnosis: Massive Trauma\nThe patient exhibits very tough skin.\nPulse: Strong Status: Unconscious\nTemp: 98.6 Operation site: Clean\nIncisions: 2 Bones: 0 broken, 0 shattered\nFix it"+nativeTools,"Fix it");
   StableSequence.check();
   int checks=0;
   for(GameKnowledge.Case c:GameKnowledge.CASES)for(String st:new String[]{"Awake","Coming to","Unconscious","Near coma","Heart stopped","unreadable"})for(int n:new int[]{0,1,2,5})for(String pulse:new String[]{"Strong","Weak","Extremely weak"}){
@@ -173,6 +187,6 @@ public final class MoveEvaluator {
    if(r.ranked.size()!=14)throw new AssertionError("not all visible actions considered");
    checks++;
   }
-  System.out.println("14 move preference fixtures, 5 objective-sequence checks and "+checks+" cross-state action ranking invariants passed");
+  System.out.println("26 move preference fixtures, 5 objective-sequence checks and "+checks+" cross-state action ranking invariants passed");
  }
 }
