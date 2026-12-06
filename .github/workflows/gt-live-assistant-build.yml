@@ -1,7 +1,7 @@
-name: GT Live Assistant V21 Objective Continuity APK
+name: GT Live Assistant V22 Native Closure APK
 on:
   push:
-    branches: [gt-live-assistant-v21]
+    branches: [gt-live-assistant-v22]
     paths: ['GTLiveAssistant/**', '.github/workflows/gt-live-assistant-build.yml']
   workflow_dispatch:
 permissions:
@@ -44,6 +44,6 @@ jobs:
         working-directory: GTLiveAssistant
       - uses: actions/upload-artifact@v4
         with:
-          name: GTLiveAssistant-V21-ObjectiveContinuity-APK
+          name: GTLiveAssistant-V22-NativeClosure-APK
           path: GTLiveAssistant/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
