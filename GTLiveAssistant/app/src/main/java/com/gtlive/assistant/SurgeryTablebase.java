@@ -7,11 +7,11 @@ import java.util.*;
 public final class SurgeryTablebase {
  public static final int MAX_N=12,MAX_B=24,MAX_S=16,INF=32767;
  static final int N=(MAX_N+1)*(MAX_B+1)*(MAX_S+1)*3*2, PROFILES=6*2*2;
- static final int MAGIC=0x47543234;
+ static final int MAGIC=0x47543235;
  public record Profile(int depth,boolean tough,boolean button){
   int id(){return depth*4+(tough?2:0)+(button?1:0);}
   int gate(){return tough?2:1;}
-  int required(){return tough?Math.max(2,depth):depth;}
+  int required(){return tough?Math.max(2,depth+1):depth;}
  }
  /** Phase 0: depth objective outstanding; 1: repair button unlocked;
   * 2: primary objective complete. Sleep is a structural abstraction. */
