@@ -2,9 +2,10 @@ package com.gtlive.assistant;
 import java.util.*;
 /** Symbolic interpretation and policy verification for the Growtopia minigame only. */
 public final class ReasoningBrain {
- private boolean labDone,scanDone,wasOpening;
+ private boolean labDone,scanDone,wasOpening,objectiveFixed,objectiveReady;
+ private String previousFeedback="";
  private String known="",why="";
- public void reset(){labDone=false;scanDone=false;wasOpening=false;known="";why="";}
+ public void reset(){labDone=false;scanDone=false;wasOpening=false;objectiveFixed=false;objectiveReady=false;previousFeedback="";known="";why="";}
  public String reason(){return why;}
  private String decide(String action,String reason){why=reason;return action;}
  private String pick(Set<String> tools,String action,String reason){return decide(tools.contains(action)?action:"Verify "+action,reason);}
@@ -42,18 +43,31 @@ public final class ReasoningBrain {
   if(v.complete){reset();return decide("Case ended","Result detected");}
   if(v.opening&&!wasOpening){reset();wasOpening=true;}
   if(!v.opening)wasOpening=false;
-  if(!v.kind.isEmpty()&&!v.kind.equals("?"))known=v.kind;
+  if(!v.kind.isEmpty()&&!v.kind.equals("?")){
+   if(!known.isEmpty()&&!known.equals(v.kind)){reset();}
+   known=v.kind;
+  }
+  if(v.text.contains("now close the patient up")||TrainedPolicy.fixed(v.text)||v.text.contains("you fixed the"))objectiveFixed=true;
+  if(v.ready||v.text.contains("you can fix the problem now")||v.text.contains("made enough incisions"))objectiveReady=true;
+  if(objectiveFixed)objectiveReady=false;
   if(v.tools.contains("Antibiotics")||v.text.contains("performed lab work")||v.text.contains("already did lab work")||v.text.contains("already performed lab work"))labDone=true;
   if(v.text.contains("you scanned the patient")||v.text.contains("already scanned")||v.text.contains("already did an ultrasound"))scanDone=true;
-  if(!known.isEmpty()&&!TrainedPolicy.FLU.contains(known))scanDone=true;
+  // A known label does not establish that a scan was used.
   Set<String> a=new LinkedHashSet<>(v.tools);
   if(labDone)a.remove("Lab Kit");
   if(scanDone)a.remove("Ultrasound");
   String belief=infer(v,known);
   if(v.status.equals("heart stopped"))return pick(a,"Defibrillator","Urgent game condition");
   if(v.pulse.equals("extremely weak"))return pick(a,"Transfusion","Critical game pulse");
-  if(Engine.blind(v.text))return pick(a,"Sponge","Visibility blocked");
-  if(!v.valid())return decide("Reading stats","Incomplete observation; no guess");
+  if(Engine.blind(v.text)||a.size()==1&&a.contains("Sponge")&&v.n>=0)return pick(a,"Sponge","Game controls indicate blocked visibility");
+  // Objective-specific decisions require only the fields relevant to them.
+  if(objectiveFixed&&v.n>0&&a.contains("Stitches")&&!v.status.equals("awake"))return decide("Stitches","Closure phase remembered");
+  if(v.broken>0&&v.shattered==0&&v.n==0&&a.contains("Splint")&&!v.rapid)return decide("Splint","Remaining bone objective");
+  if(!v.valid()){
+   if(v.ready&&v.n>=0&&a.contains("Fix it")&&!objectiveFixed)return decide("Fix it","Explicit visible objective");
+   if(!Double.isNaN(v.heat)&&v.heat>=104)return pick(a,labDone?"Antibiotics":"Lab Kit","Urgent game temperature");
+   return decide("Reading "+(v.pulse.isEmpty()?"pulse":v.status.isEmpty()?"status":v.n<0?"incisions":"temperature"),"Missing specific game field");
+  }
   if(a.isEmpty())return decide("Reading tools","No confirmed tools");
   if(v.heat>=104||(v.fast&&v.heat>=102)){
    String tool=labDone?"Antibiotics":"Lab Kit";
@@ -65,6 +79,15 @@ public final class ReasoningBrain {
    if(v.pulse.equals("weak"))return pick(a,"Transfusion","Low game pulse with rapid loss");
    return pick(a,"Stitches","Rapid loss before diagnosis");
   }
+  if(objectiveFixed){
+   if(v.shattered>0&&v.n>0&&a.contains("Pins"))return decide("Pins","Remaining bone objective");
+   if(v.n>0&&a.contains("Stitches"))return decide("Stitches","Complete closure phase");
+   if(v.broken>0&&a.contains("Splint"))return decide("Splint","Remaining bone objective");
+   if(v.bleed&&a.contains("Stitches"))return decide("Stitches","Remaining game bleeding");
+   if(v.heat>98.6&&a.contains("Antibiotics"))return decide("Antibiotics","Remaining infection objective");
+   return decide("Check completion","Main objective confirmed complete");
+  }
+  if(v.ready&&a.contains("Fix it"))return decide("Fix it","Explicit objective available");
   if(v.n==0&&v.green&&v.kind.equals("?")&&!scanDone&&!v.fast&&a.contains("Ultrasound"))
    return decide("Ultrasound","Zero-depth objective; avoid wasted cutting");
   if(v.kind.equals("?")&&v.fast&&!labDone&&a.contains("Lab Kit"))
@@ -85,14 +108,40 @@ public final class ReasoningBrain {
   }
   if(a.contains(proposal)){
    if(proposal.equals("Scalpel")&&((v.green&&!v.ready)||TrainedPolicy.FLU.contains(belief)||(belief.equals("arm")&&v.shattered==0)))
-    return decide("Verify objective","Policy veto: no evidence for another incision");
+    return recover(v,a,belief);
    if(proposal.equals("Stitches")&&v.n>0&&!v.ready&&!TrainedPolicy.BONE.contains(belief)&&!TrainedPolicy.fixed(v.text)&&!belief.equals("nose")&&!v.rapid)
-    return decide("Verify objective","Policy veto: objective not confirmed");
+    return recover(v,a,belief);
    return decide(proposal,"Trained score accepted; "+belief);
   }
   if(v.ready&&a.contains("Fix it"))return decide("Fix it","Visible objective");
   if(v.kind.equals("?")&&!scanDone&&a.contains("Ultrasound"))return decide("Ultrasound","Resolve unknown objective");
-  return decide("Verify objective","No supported policy action; "+belief);
+  return recover(v,a,belief);
+ }
+ // Recovery planner: score alternate legal moves against observable goals.
+ // Scores are heuristic utilities, not calibrated probabilities.
+ private String recover(View v,Set<String>a,String belief){
+  Map<String,Double> scores=new LinkedHashMap<>();
+  if(v.broken>0)score(scores,a,"Splint",18);
+  if(v.shattered>0&&v.n>0)score(scores,a,"Pins",20);
+  if(v.n>0&&(objectiveFixed||v.ready))score(scores,a,"Stitches",17);
+  if(v.ready&&!objectiveFixed)score(scores,a,"Fix it",24);
+  if(v.bleed&&v.n==0)score(scores,a,"Stitches",v.rapid?22:10);
+  if(v.rapid&&v.n>0)score(scores,a,"Clamp",19);
+  if(v.pulse.equals("weak"))score(scores,a,"Transfusion",v.rapid?23:11);
+  if(v.heat>98.6&&(v.fast||v.heat>=100.4||TrainedPolicy.FLU.contains(belief)||objectiveFixed))score(scores,a,labDone?"Antibiotics":"Lab Kit",7+Math.max(0,v.heat-98.6)*3);
+  if(v.dirty&&v.n==0&&!objectiveFixed&&!v.text.contains("absolutely filthy"))score(scores,a,"Antiseptic",4+(v.fast?4:0));
+  if(v.text.contains("hard to see your work"))score(scores,a,"Sponge",5);
+  if(!scanDone&&!objectiveFixed&&!v.ready)score(scores,a,"Ultrasound",v.green||belief.equals("uncertain")?14:6);
+  if(!objectiveFixed&&!v.green&&!objectiveReady&&TrainedPolicy.depth(belief)<99&&v.n<TrainedPolicy.depth(belief)&&!TrainedPolicy.FLU.contains(belief)&&!belief.equals("arm")){
+   if(v.status.equals("awake")||v.status.equals("coming to"))score(scores,a,"Anesthetic",12);
+   else if(v.status.equals("unconscious")||v.status.equals("unconsious"))score(scores,a,"Scalpel",12);
+  }
+  String best="";double max=0;
+  for(Map.Entry<String,Double> e:scores.entrySet())if(e.getValue()>max){best=e.getKey();max=e.getValue();}
+  if(!best.isEmpty())return decide(best,"Recovery: remaining goal and risk");
+  return decide("Check objective","No supported progress; "+belief);
+ }
+ private static void score(Map<String,Double> s,Set<String>a,String tool,double value){if(a.contains(tool))s.put(tool,value);
  }
  public static void main(String[] args){
   String head="The patient has not been diagnosed.\nPulse: Strong Status: Awake\nTemp: 98.6 Operation site: Clean\nIncisions: 0\n";
@@ -111,7 +160,15 @@ public final class ReasoningBrain {
   check("urgent incomplete frame",b.next("Pulse: Extremely weak\nTransfu...",false),"Transfusion");
   b.reset();
   check("known bone objective",b.next("Patient broke his arm.\nPulse: Strong Status: Awake\nTemp: 98.6 Operation site: Clean\nIncisions: 0 Bones: 1 broken\nSplint Stitches Sponge Anesthetic",true),"Splint");
-  System.out.println("7 reasoning regression cases passed");
+  b.reset();
+  String world="Diagnosis: Swallowed a World Lock\nPulse: Strong Status: Unconscious\nTemp: 99.8 Operation site: Unsanitary\nIncisions: ";
+  check("world lock closure",b.next(world+"2\nYou fixed the swallowed a world lock! Now close the patient up.\nStitches Scalpel Sponge",true),"Stitches");
+  check("persistent closure",b.next(world+"1\nYou stitched up an incision.\nStitches Scalpel Sponge",true),"Stitches");
+  b.reset();
+  check("single tool visibility",b.next(world+"2\nYou can't see what you are doing!\nSponge",true),"Sponge");
+  b.reset();
+  check("remaining trauma bone",b.next("Diagnosis: Serious Trauma\nPulse: Steady Status: Awake\nTemp: 100.34 Operation site: Unsanitary\nIncisions: 0\nBones: 1 broken, 0 shattered\nSplint Stitches Sponge",true),"Splint");
+  System.out.println("11 reasoning regression cases passed");
  }
  static void check(String name,String got,String want){if(!want.equals(got))throw new AssertionError(name+": expected "+want+" got "+got);}
 }
