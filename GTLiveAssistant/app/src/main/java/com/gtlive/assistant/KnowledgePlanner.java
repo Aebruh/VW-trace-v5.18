@@ -128,6 +128,7 @@ public final class KnowledgePlanner {
   if(n==0&&rapid)return pick(a,"Stitches","Interrupt: initial rapid bleeding");
   if(n==0&&bleed&&c!=null&&(c.name().equals("Serious Head Injury")||c.name().equals("Serious Trauma")||c.name().equals("Massive Trauma"))&&a.contains("Stitches"))return out("Stitches","Interrupt: stop initial trauma bleeding before opening");
   if(c!=null&&c.name().equals("Broken Everything")&&ready&&!fixed)return pick(a,"Fix it","Visible optional objective button");
+  if(c==null&&fixed&&!undiagnosed&&n>0&&asleep&&a.contains("Stitches"))return out("Stitches","Explicit completed objective; close remaining incisions");
   if(c==null){
    // Stabilize the observed fever after a successful lab before selecting the next diagnostic test.
    if(lab&&a.contains("Antibiotics")&&(temp>=100.4&&rising||fast&&temp>=100))return out("Antibiotics","Diagnostic reasoning: lab unlocked infection treatment; address rising fever");
