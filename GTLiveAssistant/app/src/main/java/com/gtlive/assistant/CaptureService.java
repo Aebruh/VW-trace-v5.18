@@ -3,7 +3,7 @@ import android.app.*;import android.content.*;import android.content.pm.ServiceI
 public class CaptureService extends Service {
  HandlerThread worker;Handler bg,main;MediaProjection projection;VirtualDisplay display;ImageReader reader;TextRecognizer recognizer;WindowManager wm;TextView overlay;int[] crop={0,0,100,100};AtomicBoolean busy=new AtomicBoolean();volatile boolean stopped;long lastStart;long previousHash;boolean hasHash;int width,height,dpi;volatile int generation;final StableAdvice stability=new StableAdvice();int[] panel=null;int misses=0;volatile int recognitionRetries=0;volatile boolean autoRecovering=false;long lastLocate=0;boolean autoLayout=true;boolean explain=false; volatile boolean cropRequested=false,editing=false; CropEditor editor; Bitmap preview;
  ObservationJournal journal; FlightRecorder flight;
- TextView autoButton;volatile boolean autoEnabled=false;volatile int autoToken=0;AutoTapService.Session autoSession;final AutoGate gate=new AutoGate();long autoUnresolved=0;boolean gesturePending=false;volatile String autoPhase="";
+ TextView autoButton;volatile boolean autoEnabled=false;volatile int autoToken=0;AutoTapService.Session autoSession;final AutoGate gate=new AutoGate();long autoUnresolved=0;long lastVerifiedProgress=0;String verifiedFingerprint="";boolean gesturePending=false;volatile String autoPhase="";
  @Override public IBinder onBind(Intent i){return null;}
  @Override public int onStartCommand(Intent i,int flags,int id){if(i==null||"stop".equals(i.getAction())){stopSelf();return START_NOT_STICKY;}if(projection!=null){if("crop".equals(i.getAction()))requestCrop();return START_NOT_STICKY;}
  try{main=new Handler(Looper.getMainLooper());NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("live","Live capture",NotificationManager.IMPORTANCE_LOW));PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,CaptureService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);PendingIntent edit=PendingIntent.getService(this,2,new Intent(this,CaptureService.class).setAction("crop"),PendingIntent.FLAG_IMMUTABLE);Notification note=new Notification.Builder(this,"live").setSmallIcon(android.R.drawable.ic_menu_view).setContentTitle("GT Live: screen capture active").addAction(new Notification.Action.Builder(null,"Stop",stop).build()).addAction(new Notification.Action.Builder(null,"Set crop",edit).build()).setOngoing(true).build();startForeground(1,note,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
@@ -72,8 +72,14 @@ public class CaptureService extends Service {
   if(session==null){Toast.makeText(this,"Open the surgery game before enabling Auto",Toast.LENGTH_SHORT).show();return;}
   android.graphics.Point size=new android.graphics.Point();wm.getDefaultDisplay().getRealSize(size);
   if(width!=size.x||height!=size.y){Toast.makeText(this,"Restart capture and choose entire screen for Auto",Toast.LENGTH_LONG).show();return;}
-  autoToken++;autoSession=session;gate.reset();autoUnresolved=0;gesturePending=false;autoRecovering=false;autoPhase="SCAN: locating surgery panel";autoEnabled=true;if(flight!=null)flight.setAuto(true,"");
+  autoToken++;autoSession=session;gate.reset();autoUnresolved=0;lastVerifiedProgress=SystemClock.elapsedRealtime();verifiedFingerprint="";gesturePending=false;autoRecovering=false;autoPhase="SCAN: locating surgery panel";autoEnabled=true;if(flight!=null)flight.setAuto(true,"");watchProgress(autoToken);
   autoButton.setText("Auto ON");autoButton.setBackgroundColor(0xff146c43);publish("Auto enabled — finding game tool");
+ }
+ void watchProgress(int token){
+  main.postDelayed(()->{if(stopped||!autoEnabled||token!=autoToken)return;
+   if(SystemClock.elapsedRealtime()-lastVerifiedProgress>=9000){if(flight!=null)flight.event("watchdog","","no_verified_progress");disableAuto("Auto paused: no verified progress");publish("No verified progress — check patient and tools");return;}
+   watchProgress(token);
+  },500);
  }
  void disableAuto(String why){
   boolean was=autoEnabled;if(was&&flight!=null)flight.setAuto(false,why);autoEnabled=false;autoToken++;autoSession=null;gate.reset();gesturePending=false;autoUnresolved=0;autoRecovering=false;autoPhase="";
@@ -108,17 +114,18 @@ public class CaptureService extends Service {
    if(sw!=size.x||sh!=size.y||sw!=width||sh!=height){disableAuto("Auto stopped: capture coordinates changed");return;}
    long now=SystemClock.elapsedRealtime();if(now-frameTime>1800){autoPhase="SCAN: discarding stale frame";return;}
    gate.progress(fingerprint);
+   if(verifiedFingerprint.isEmpty()){verifiedFingerprint=fingerprint;lastVerifiedProgress=now;}else if(!fingerprint.equals(verifiedFingerprint)){verifiedFingerprint=fingerprint;lastVerifiedProgress=now;autoUnresolved=0;}
    // Timeout alone must not prevent the bounded missed-tap recovery in AutoGate.
    int[] ab=new int[2];autoButton.getLocationOnScreen(ab);
    if(new Rect(ab[0],ab[1],ab[0]+autoButton.getWidth(),ab[1]+autoButton.getHeight()).contains((int)tx,(int)ty)){disableAuto("Move Auto button away from tool");return;}
    int[] ob=new int[2];overlay.getLocationOnScreen(ob);
    if(new Rect(ob[0],ob[1],ob[0]+overlay.getWidth(),ob[1]+overlay.getHeight()).contains((int)tx,(int)ty)){disableAuto("Overlay covers tool");return;}
-   autoUnresolved=0;autoRecovering=false;autoButton.setText("Auto ON");autoButton.setBackgroundColor(0xff146c43);
-   if(gesturePending){autoPhase="TAP: awaiting gesture completion";return;}
-   if(!gate.offer(action,fingerprint,tx,ty,now)){autoPhase=gate.waitingFor(fingerprint)?"VERIFY: waiting for changed state":"TARGET: "+action+" located; confirming";if(gate.timedOut(now))unresolvedAuto("Waiting for changed game state",token);return;}
+   autoRecovering=false;autoButton.setText("Auto ON");autoButton.setBackgroundColor(0xff146c43);
+   if(gesturePending){autoPhase="TAP: awaiting gesture completion";if(flight!=null)flight.waitFor("Waiting for gesture completion");return;}
+   if(!gate.offer(action,fingerprint,tx,ty,now)){boolean waiting=gate.waitingFor(fingerprint);autoPhase=waiting?"VERIFY: waiting for changed state":"TARGET: "+action+" located; confirming";if(flight!=null)flight.waitFor(waiting?"Waiting for changed game state":"Confirming target");if(gate.timedOut(now))unresolvedAuto("Waiting for changed game state",token);return;}
    if(flight!=null)flight.event("tap_requested",action,"dispatch");gesturePending=true;autoPhase="TAP: "+action+" @ "+Math.round(tx)+","+Math.round(ty);
    boolean accepted=service.tap(autoSession,new PointF(tx,ty),new Rect(x,y,x+cw,y+ch),ok->{if(flight!=null)flight.event("gesture_result",action,ok?"completed":"cancelled");if(token!=autoToken)return;gesturePending=false;if(!ok)unresolvedAuto("Gesture cancelled; verify state",token);else autoPhase="VERIFY: gesture completed; checking result";});
-   if(!accepted){if(flight!=null)flight.event("gesture_result",action,"rejected");gesturePending=false;gate.rejected();unresolvedAuto("Gesture not accepted; retrying",token);}
+   if(!accepted){if(flight!=null)flight.event("gesture_result",action,"rejected");gesturePending=false;gate.rejected();unresolvedAuto("Gesture not accepted",token);}
   });
  }
  // Different exposure views preserve red/green game text against blue panels.
