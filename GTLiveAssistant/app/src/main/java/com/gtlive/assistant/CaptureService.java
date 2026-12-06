@@ -45,7 +45,7 @@ public class CaptureService extends Service {
    if(!target.isEmpty()&&ToolTarget.artwork(result,source,target)!=null){raw=raw+"\n"+target;answer=stability.nextAuto(raw,green);}
   }
   observeAuto(result,source,raw,answer,frameX,frameY,frameW,frameH,screenW,screenH,token,now);
- }else answer=stability.next(raw,green,SystemClock.elapsedRealtime());}else if(flat.contains("surgery failed")||flat.contains("surgery successful")||flat.contains("surgery complete")){stability.reset();misses=0;answer="Case ended";if(autoEnabled)main.post(()->disableAuto("Case ended"));}else{misses++;if(misses>=12)stability.reset();else stability.resetDisplay();answer="Locating panel";if(autoEnabled)main.post(()->unresolvedAuto("Panel not found",token));}}if(autoEnabled&&answer.equals("OCR failed"))main.post(()->unresolvedAuto("OCR failed",token));boolean stalled=answer.startsWith("Reading")||answer.startsWith("Find ")||answer.equals("Locating panel")||answer.equals("OCR failed")||answer.equals("Check completion");recognitionRetries=stalled||autoEnabled&&autoRecovering?Math.min(999,recognitionRetries+1):0;if(stalled&&recognitionRetries>=6)answer=(autoEnabled?"Recovering: ":"Unresolved: ")+answer;publish(answer+" · "+(SystemClock.elapsedRealtime()-now)+"ms"+(explain&&!stability.reason().isEmpty()?" | "+stability.reason():""));}}finally{if(input!=source)input.recycle();if(source!=out)source.recycle();out.recycle();busy.set(false);}});
+ }else answer=stability.next(raw,green,SystemClock.elapsedRealtime());}else if(flat.contains("surgery failed")||flat.contains("surgery successful")||flat.contains("surgery complete")){stability.reset();misses=0;answer="Case ended";if(autoEnabled)main.post(()->disableAuto("Case ended"));}else{misses++;if(misses>=12)stability.reset();else stability.resetDisplay();answer="Locating panel";if(autoEnabled)main.post(()->unresolvedAuto("Panel not found",token));}}if(autoEnabled&&answer.equals("OCR failed"))main.post(()->unresolvedAuto("OCR failed",token));boolean stalled=answer.startsWith("Reading")||answer.startsWith("Find ")||answer.equals("Locating panel")||answer.equals("OCR failed")||answer.equals("Check completion");recognitionRetries=stalled||autoEnabled&&autoRecovering?Math.min(999,recognitionRetries+1):0;if(stalled&&recognitionRetries>=6)answer=(autoEnabled?"Auto: ":"Unresolved: ")+answer;publish(answer+" · "+(SystemClock.elapsedRealtime()-now)+"ms"+(explain&&!stability.reason().isEmpty()?" | "+stability.reason():""));}}finally{if(input!=source)input.recycle();if(source!=out)source.recycle();out.recycle();busy.set(false);}});
  }catch(Exception e){busy.set(false);hasHash=false;if(editor==null)editing=false;publish("Check capture / OCR");}}
 
  void createAutoButton(){
@@ -94,7 +94,8 @@ public class CaptureService extends Service {
    main.post(()->{if(action.equals("Confirming")){if(autoEnabled&&token==autoToken&&gate.timedOut(SystemClock.elapsedRealtime()))unresolvedAuto("Waiting for verified game response",token);}else unresolvedAuto(action,token);});
    return;
   }
-  android.graphics.PointF loc=ToolTarget.locate(result,image,action);
+  android.graphics.PointF loc=action.equals("Fix it")||autoRecovering?ToolTarget.artwork(result,image,action):null;
+  if(loc==null)loc=ToolTarget.locate(result,image,action);
   if(loc==null){main.post(()->unresolvedAuto("Unable to locate "+action,token));return;}
   float tx=x+loc.x*cw/image.getWidth(),ty=y+loc.y*ch/image.getHeight();
   main.post(()->{
