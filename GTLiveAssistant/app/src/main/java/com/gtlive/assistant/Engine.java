@@ -39,6 +39,12 @@ public final class Engine {
  static boolean fast(String t){return t.matches(".*(?:fever|temperature).{0,28}climbing\\s+rapidly.*");}
  static boolean rising(String t){return fast(t)||t.matches(".*fever.{0,25}(?:climbing|rising).*");}
  static boolean blind(String t){return t.contains("can't see what you are doing")||t.contains("cannot see what you are doing")||t.contains("impossible to see anything");}
+ static boolean livePanel(String raw){
+  String t=flat(raw);
+  boolean title=t.matches(".*\\b(?:surg|train)\\s*[-– ]\\s*e\\b.*");
+  int anchors=(pulse(t).isEmpty()?0:1)+(status(t).isEmpty()?0:1)+(inc(t).isEmpty()?0:1)+(temp(t).isEmpty()?0:1);
+  return title&&anchors>=2&&(t.contains("give up")||anchors>=3)&&!available(raw).isEmpty();
+ }
  static boolean forcedVisibility(String raw){
   String t=flat(raw);Set<String>a=available(raw);
   boolean anchor=t.contains("give up")&&(t.contains("surg-e")||t.contains("train-e")||t.contains("incisions")||t.contains("pulse")||t.contains("status"));
@@ -146,7 +152,9 @@ public final class Engine {
   if(!clipped.containsAll(Set.of("Anesthetic","Ultrasound","Antiseptic","Antibiotics","Transfusion","Clamp","Lab Kit")))throw new AssertionError("Clipped tool labels");
   if(!forcedVisibility("Surg-E\nIncisions: 4\nYou can't see what you are doing!\n156\nSponge\nGive up!"))throw new AssertionError("single-tool panel");
   if(forcedVisibility("You can't see what you are doing!\nSponge"))throw new AssertionError("not a panel");
-  System.out.println("12 game-engine regressions passed");
+  if(!livePanel("Surg-E\nYou treated the source of the infection!\nPulse: Steady\nTemp: 98.6\nIncisions: 2\nStitches Scalpel Sponge"))throw new AssertionError("live panel missing status");
+  if(livePanel("Surg-E\nSponge\nGive up!"))throw new AssertionError("insufficient anchors");
+  System.out.println("14 game-engine regressions passed");
  }
  static void check(String name,String raw,boolean green,String want){
   String got=advise(raw,green);if(!want.equals(got))throw new AssertionError(name+": expected "+want+" got "+got);
