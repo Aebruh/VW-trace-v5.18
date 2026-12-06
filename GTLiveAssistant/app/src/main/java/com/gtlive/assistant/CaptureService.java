@@ -2,12 +2,12 @@ package com.gtlive.assistant;
 import android.app.*;import android.content.*;import android.content.pm.ServiceInfo;import android.graphics.*;import android.hardware.display.*;import android.media.*;import android.media.projection.*;import android.os.*;import android.view.*;import android.widget.*;import com.google.mlkit.vision.common.InputImage;import com.google.mlkit.vision.text.*;import com.google.mlkit.vision.text.latin.TextRecognizerOptions;import java.nio.ByteBuffer;import java.util.concurrent.atomic.AtomicBoolean;
 public class CaptureService extends Service {
  HandlerThread worker;Handler bg,main;MediaProjection projection;VirtualDisplay display;ImageReader reader;TextRecognizer recognizer;WindowManager wm;TextView overlay;int[] crop={0,0,100,100};AtomicBoolean busy=new AtomicBoolean();volatile boolean stopped;long lastStart;long previousHash;boolean hasHash;int width,height,dpi;volatile int generation;final StableAdvice stability=new StableAdvice();int[] panel=null;int misses=0;volatile int recognitionRetries=0;volatile boolean autoRecovering=false;long lastLocate=0;boolean autoLayout=true;boolean explain=false; volatile boolean cropRequested=false,editing=false; CropEditor editor; Bitmap preview;
- ObservationJournal journal;
+ ObservationJournal journal; FlightRecorder flight;
  TextView autoButton;volatile boolean autoEnabled=false;volatile int autoToken=0;AutoTapService.Session autoSession;final AutoGate gate=new AutoGate();long autoUnresolved=0;boolean gesturePending=false;volatile String autoPhase="";
  @Override public IBinder onBind(Intent i){return null;}
  @Override public int onStartCommand(Intent i,int flags,int id){if(i==null||"stop".equals(i.getAction())){stopSelf();return START_NOT_STICKY;}if(projection!=null){if("crop".equals(i.getAction()))requestCrop();return START_NOT_STICKY;}
  try{main=new Handler(Looper.getMainLooper());NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("live","Live capture",NotificationManager.IMPORTANCE_LOW));PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,CaptureService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);PendingIntent edit=PendingIntent.getService(this,2,new Intent(this,CaptureService.class).setAction("crop"),PendingIntent.FLAG_IMMUTABLE);Notification note=new Notification.Builder(this,"live").setSmallIcon(android.R.drawable.ic_menu_view).setContentTitle("GT Live: screen capture active").addAction(new Notification.Action.Builder(null,"Stop",stop).build()).addAction(new Notification.Action.Builder(null,"Set crop",edit).build()).setOngoing(true).build();startForeground(1,note,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
- if(i.getBooleanExtra("recordEvidence",false))journal=new ObservationJournal(new java.io.File(getFilesDir(),"surgery-observations.csv"));
+ if(i.getBooleanExtra("recordEvidence",false)){journal=new ObservationJournal(new java.io.File(getFilesDir(),"surgery-observations.csv"));flight=new FlightRecorder(new java.io.File(getFilesDir(),"surgery-flight.csv"));}
  int[] requested=i.getIntArrayExtra("crop");if(requested!=null)crop=requested;autoLayout=i.getBooleanExtra("autoLayout",true);explain=i.getBooleanExtra("explain",false);wm=getSystemService(WindowManager.class);overlay=new TextView(this);overlay.setText("Reading game…");overlay.setTextSize(13);overlay.setSingleLine(false);overlay.setMaxLines(2);overlay.setTextColor(Color.WHITE);overlay.setBackgroundColor(0xff14241d);overlay.setPadding(10,4,10,4);WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);lp.gravity=Gravity.TOP|Gravity.START;lp.y=12;lp.alpha=0.75f;wm.addView(overlay,lp);overlay.setOnClickListener(v->requestCrop());createAutoButton();
  worker=new HandlerThread("GT OCR");worker.start();bg=new Handler(worker.getLooper());bg.post(()->{try(java.io.InputStream in=getAssets().open("surgery-v31.tb")){HybridSolver.TABLE.load(in);}catch(Exception ignored){}});recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);android.util.DisplayMetrics dm=getResources().getDisplayMetrics();dpi=dm.densityDpi;Rect bounds=wm.getMaximumWindowMetrics().getBounds();width=bounds.width();height=bounds.height();loadCrop(width,height);projection=getSystemService(MediaProjectionManager.class).getMediaProjection(i.getIntExtra("code",0),i.getParcelableExtra("consent"));projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){stopSelf();}@Override public void onCapturedContentResize(int w,int h){bg.post(()->resize(w,h));}@Override public void onCapturedContentVisibilityChanged(boolean v){if(!v){disableAuto("Shared game hidden");publish("Shared game hidden");}}},main);reader=newReader(width,height);display=projection.createVirtualDisplay("GT read only",width,height,dpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,bg);
  }catch(Exception e){publish("Capture failed: "+e.getClass().getSimpleName());stopSelf();}return START_NOT_STICKY;}
@@ -46,8 +46,9 @@ public class CaptureService extends Service {
    if(answer.contains("diagnosis")&&Engine.rising(flat)&&(flat.contains("performed lab work")||Engine.available(raw).contains("Antibiotics"))&&!Engine.available(raw).contains("Antibiotics"))target="Antibiotics";
    if(!target.isEmpty()&&ToolTarget.artwork(result,source,target)!=null){raw=raw+"\n"+target;answer=stability.nextAuto(raw,green);}
   }
+  if(flight!=null)flight.frame(raw,green,true,answer,stability.reason());
   observeAuto(result,source,raw,answer,frameX,frameY,frameW,frameH,screenW,screenH,token,now);
- }else answer=stability.next(raw,green,SystemClock.elapsedRealtime());}else if(flat.contains("surgery failed")||flat.contains("surgery successful")||flat.contains("surgery complete")){stability.reset();misses=0;answer="Case ended";if(autoEnabled)main.post(()->disableAuto("Case ended"));}else{misses++;stability.resetDisplay();answer="Locating panel";if(autoEnabled)main.post(()->unresolvedAuto("Panel not found",token));}}if(autoEnabled&&answer.equals("OCR failed"))main.post(()->unresolvedAuto("OCR failed",token));boolean stalled=answer.startsWith("Reading")||answer.startsWith("Find ")||answer.equals("Locating panel")||answer.equals("OCR failed")||answer.equals("Check completion");recognitionRetries=stalled||autoEnabled&&autoRecovering?Math.min(999,recognitionRetries+1):0;if(stalled&&recognitionRetries>=6)answer=(autoEnabled?"Auto: ":"Unresolved: ")+answer;publish(answer+" · "+(SystemClock.elapsedRealtime()-now)+"ms"+(explain&&!stability.reason().isEmpty()?" | "+stability.reason():""));}}finally{if(input!=source)input.recycle();if(source!=out)source.recycle();out.recycle();busy.set(false);}});
+ }else {answer=stability.next(raw,green,SystemClock.elapsedRealtime());if(flight!=null)flight.frame(raw,green,false,answer,stability.reason());}}else if(flat.contains("surgery failed")||flat.contains("surgery successful")||flat.contains("surgery complete")){if(flight!=null)flight.terminal(raw);stability.reset();misses=0;answer="Case ended";if(autoEnabled)main.post(()->disableAuto("Case ended"));}else{misses++;stability.resetDisplay();answer="Locating panel";if(autoEnabled)main.post(()->unresolvedAuto("Panel not found",token));}}if(autoEnabled&&answer.equals("OCR failed"))main.post(()->unresolvedAuto("OCR failed",token));boolean stalled=answer.startsWith("Reading")||answer.startsWith("Find ")||answer.equals("Locating panel")||answer.equals("OCR failed")||answer.equals("Check completion");recognitionRetries=stalled||autoEnabled&&autoRecovering?Math.min(999,recognitionRetries+1):0;if(stalled&&recognitionRetries>=6)answer=(autoEnabled?"Auto: ":"Unresolved: ")+answer;publish(answer+" · "+(SystemClock.elapsedRealtime()-now)+"ms"+(explain&&!stability.reason().isEmpty()?" | "+stability.reason():""));}}finally{if(input!=source)input.recycle();if(source!=out)source.recycle();out.recycle();busy.set(false);}});
  }catch(Exception e){busy.set(false);hasHash=false;if(editor==null)editing=false;publish("Check capture / OCR");}}
 
  void createAutoButton(){
@@ -71,11 +72,11 @@ public class CaptureService extends Service {
   if(session==null){Toast.makeText(this,"Open the surgery game before enabling Auto",Toast.LENGTH_SHORT).show();return;}
   android.graphics.Point size=new android.graphics.Point();wm.getDefaultDisplay().getRealSize(size);
   if(width!=size.x||height!=size.y){Toast.makeText(this,"Restart capture and choose entire screen for Auto",Toast.LENGTH_LONG).show();return;}
-  autoToken++;autoSession=session;gate.reset();autoUnresolved=0;gesturePending=false;autoRecovering=false;autoPhase="SCAN: locating surgery panel";autoEnabled=true;
+  autoToken++;autoSession=session;gate.reset();autoUnresolved=0;gesturePending=false;autoRecovering=false;autoPhase="SCAN: locating surgery panel";autoEnabled=true;if(flight!=null)flight.setAuto(true,"");
   autoButton.setText("Auto ON");autoButton.setBackgroundColor(0xff146c43);publish("Auto enabled — finding game tool");
  }
  void disableAuto(String why){
-  boolean was=autoEnabled;autoEnabled=false;autoToken++;autoSession=null;gate.reset();gesturePending=false;autoUnresolved=0;autoRecovering=false;autoPhase="";
+  boolean was=autoEnabled;if(was&&flight!=null)flight.setAuto(false,why);autoEnabled=false;autoToken++;autoSession=null;gate.reset();gesturePending=false;autoUnresolved=0;autoRecovering=false;autoPhase="";
   if(autoButton!=null){autoButton.setText("Auto OFF");autoButton.setBackgroundColor(0xff424b57);}
   if(was&&!why.isEmpty())Toast.makeText(this,why,Toast.LENGTH_SHORT).show();
  }
@@ -83,7 +84,7 @@ public class CaptureService extends Service {
   if(!autoEnabled||token!=autoToken)return;
   AutoTapService service=AutoTapService.instance;
   if(service==null||!service.same(autoSession)){disableAuto("Auto stopped: active window changed");return;}
-  long now=SystemClock.elapsedRealtime();gate.softMiss(now);if(autoUnresolved==0)autoUnresolved=now;
+  if(flight!=null)flight.waitFor(why);long now=SystemClock.elapsedRealtime();gate.softMiss(now);if(autoUnresolved==0)autoUnresolved=now;
   autoRecovering=true;autoButton.setText("Auto ON");autoButton.setBackgroundColor(0xff146c43);
   // Keep the opt-in session armed. A timeout is not permission to repeat an unverified tap.
   autoPhase=why.startsWith("Unable to locate")?"LOCATE: "+why:why.startsWith("Waiting")?"VERIFY: "+why:why.startsWith("Reading")||why.startsWith("Find")?"EVIDENCE: "+why:"RECOVERY: "+why;
@@ -115,9 +116,9 @@ public class CaptureService extends Service {
    autoUnresolved=0;autoRecovering=false;autoButton.setText("Auto ON");autoButton.setBackgroundColor(0xff146c43);
    if(gesturePending){autoPhase="TAP: awaiting gesture completion";return;}
    if(!gate.offer(action,fingerprint,tx,ty,now)){autoPhase=gate.waitingFor(fingerprint)?"VERIFY: waiting for changed state":"TARGET: "+action+" located; confirming";if(gate.timedOut(now))unresolvedAuto("Waiting for changed game state",token);return;}
-   gesturePending=true;autoPhase="TAP: "+action+" @ "+Math.round(tx)+","+Math.round(ty);
-   boolean accepted=service.tap(autoSession,new PointF(tx,ty),new Rect(x,y,x+cw,y+ch),ok->{if(token!=autoToken)return;gesturePending=false;if(!ok)unresolvedAuto("Gesture cancelled; verify state",token);else autoPhase="VERIFY: gesture completed; checking result";});
-   if(!accepted){gesturePending=false;gate.rejected();unresolvedAuto("Gesture not accepted; retrying",token);}
+   if(flight!=null)flight.event("tap_requested",action,"dispatch");gesturePending=true;autoPhase="TAP: "+action+" @ "+Math.round(tx)+","+Math.round(ty);
+   boolean accepted=service.tap(autoSession,new PointF(tx,ty),new Rect(x,y,x+cw,y+ch),ok->{if(flight!=null)flight.event("gesture_result",action,ok?"completed":"cancelled");if(token!=autoToken)return;gesturePending=false;if(!ok)unresolvedAuto("Gesture cancelled; verify state",token);else autoPhase="VERIFY: gesture completed; checking result";});
+   if(!accepted){if(flight!=null)flight.event("gesture_result",action,"rejected");gesturePending=false;gate.rejected();unresolvedAuto("Gesture not accepted; retrying",token);}
   });
  }
  // Different exposure views preserve red/green game text against blue panels.
@@ -176,5 +177,5 @@ public class CaptureService extends Service {
   try{wm.addView(editor,lp);}catch(Exception e){dismissCrop();publish("Crop preview unavailable");}
  }
  void dismissCrop(){if(editor!=null){try{wm.removeView(editor);}catch(Exception ignored){}editor=null;}if(preview!=null){preview.recycle();preview=null;}editing=false;cropRequested=false;}
- @Override public void onDestroy(){stopped=true;disableAuto("");dismissCrop();if(autoButton!=null){try{wm.removeView(autoButton);}catch(Exception ignored){}}if(overlay!=null){try{wm.removeView(overlay);}catch(Exception ignored){}}if(display!=null)display.release();if(reader!=null)reader.close();if(projection!=null)projection.stop();if(recognizer!=null)recognizer.close();if(worker!=null)worker.quitSafely();super.onDestroy();}
+ @Override public void onDestroy(){stopped=true;disableAuto("");if(flight!=null)flight.event("session_end","","capture_stopped");dismissCrop();if(autoButton!=null){try{wm.removeView(autoButton);}catch(Exception ignored){}}if(overlay!=null){try{wm.removeView(overlay);}catch(Exception ignored){}}if(display!=null)display.release();if(reader!=null)reader.close();if(projection!=null)projection.stop();if(recognizer!=null)recognizer.close();if(worker!=null)worker.quitSafely();super.onDestroy();}
 }
