@@ -46,10 +46,10 @@ public final class MoveEvaluator {
    case "Defibrillator" -> false;
    case "Sponge" -> v.poor;
    case "Anesthetic" -> v.awake&&(v.n>0||v.n>=0&&needAccess(v)||proposed);
-   case "Scalpel" -> v.asleep&&v.n>=0&&(needAccess(v)||proposed&&v.c!=null&&!v.fixed&&v.n<depth(v));
+   case "Scalpel" -> v.asleep&&v.n>=0&&(!v.fixed&&!v.ready&&(needAccess(v)||proposed&&v.c!=null&&v.n<depth(v))||v.s>0&&v.n<(v.tough?2:1)||v.tough&&v.b>0&&v.n<2);
    case "Stitches" -> v.n==0&&v.bleed||v.n>0&&v.asleep&&(v.s<=0||v.n>(v.tough?2:1))&&
       (!v.tough||v.n>2||v.b==0&&v.s==0&&(!v.ready||v.fixed))&&
-      (v.fixed||v.c!=null&&!v.c.fix()||v.ready&&!v.tough||v.rapid&&v.n>1||proposed);
+      (v.fixed||v.c!=null&&!v.c.fix()||v.rapid&&v.n>1&&!v.tools.contains("Clamp"));
    case "Pins" -> v.asleep&&v.n>=(v.tough?2:1)&&(v.s>0||v.s<0&&proposed);
    case "Splint" -> (v.b>0||v.b<0&&proposed)&&(!v.tough||v.n>=2&&v.asleep);
    case "Fix it" -> v.ready&&!v.fixed&&v.asleep&&v.n>=0&&(!v.tough||v.n>=2);
@@ -84,6 +84,8 @@ public final class MoveEvaluator {
    case "Love Mallet" -> {progress=140;why="remove seasonal complication";}
   }
   if(Double.isFinite(future)&&Double.isFinite(best))risk+=Math.max(0,future-best)*12;
+  if(a.equals("Stitches")&&v.n>0&&!v.fixed&&v.c!=null&&v.c.fix())risk+=35;
+  if(a.equals("Sponge")&&!v.blind&&v.fixed&&v.n>0)risk+=25;
   if(v.rapid&&v.n>0&&!Set.of("Stitches","Clamp","Transfusion","Fix it").contains(a))risk+=12;
   if(v.fast&&Double.isFinite(v.temp)&&v.temp>=102&&!Set.of("Lab Kit","Antibiotics").contains(a))risk+=25;
   if(v.poor&&!a.equals("Sponge"))risk+=4;
@@ -116,6 +118,23 @@ public final class MoveEvaluator {
   Result r=evaluate(raw,d.action(),d.reason(),p.context());
   if(!r.action.equals(want))throw new AssertionError("Expected "+want+" got "+r.action+" "+r.ranked);
  }
+ static final class StableSequence {
+  static void check(){
+   KnowledgePlanner p=new KnowledgePlanner();
+   String prefix="Surg-E\nPulse: Strong Status: Unconscious\nTemp: 99.56 Operation site: Unsanitary\nIncisions: ";
+   String tools="\nStitches Scalpel Sponge Anesthetic\nGive up!";
+   for(int i=3;i>0;i--){
+    String raw=prefix+i+(i==3?"\nYou repaired the disc!":"\nYou stitched up an incision.")+tools;
+    String a=p.next(raw,false);
+    Result r=evaluate(raw,a,p.reason(),p.context());
+    if(!r.action.equals("Stitches")||r.ranked.stream().anyMatch(x->x.action.equals("Scalpel")&&Double.isFinite(x.value)))throw new AssertionError("reopening a completed objective "+r);
+   }
+   p.reset();
+   String raw="Diagnosis: Brain Tumor\nPulse: Strong Status: Unconscious\nTemp: 98.6 Operation site: Clean\nIncisions: 4"+tools;
+   Result r=evaluate(raw,p.next(raw,false),p.reason(),p.context());
+   if(!r.action.equals("Scalpel")||r.ranked.stream().anyMatch(x->x.action.equals("Stitches")&&Double.isFinite(x.value)))throw new AssertionError("premature closure "+r);
+  }
+ }
  public static void main(String[] args){
   expect("Diagnosis: Brain Tumor\nPulse: Strong Status: Coming to\nTemp: 99 Operation site: Unsanitary\nIncisions: 4\nYou fixed the brain tumor! Now close the patient up."+ALL,"Anesthetic");
   expect("Diagnosis: Nose Job\nPulse: Strong Status: Awake\nTemp: 98.6 Operation site: Not sanitized\nIncisions: 0"+ALL.replace(" Fix it",""),"Anesthetic");
@@ -129,6 +148,10 @@ public final class MoveEvaluator {
   expect("Surg-E\nPatient has a brain tumor, deep inside.\nPulse: Strong Status: Unconscious\nTemp: 98.6 Operation site: Unclean\nYou can't see what you are doing!\nIncisions: 4\nYou've made a neat incision.\n156\nSponge\nGive up!","Sponge");
   expect("Surg-E\nYou excised the tumor!\nPulse: Steady Status: Unconscious\nTemp: 101.3 Operation site: Unsanitary\nYou can't see what you are doing!\nIncisions: 5\nPatient is losing blood slowly.\nYou performed lab work on the patient, and have antibiotics at the ready.\n151\nSponge\nGive up!","Sponge");
   expect("Surg-E\nYou excised the tumor!\nPulse: Steady Status: Unconscious\nTemp: 99 Operation site: Unsanitary\nIt is becoming harder to see your work.\nIncisions: 5\nPatient is losing blood slowly.\nYou mopped up the operating site.\nSponge Stitches Scalpel Anesthetic Ultrasound Clamp\nGive up!","Stitches");
+  String nativeTools="\nSponge Anesthetic Stitches Scalpel Antiseptic\nAntibiotics Transfusion Splint Pins Clamp\nGive up!";
+  expect("Surg-E\nThe patient has an antibiotic-resistant infection.\nYou repaired the disc!\nPulse: Strong Status: Unconscious\nTemp: 99.56 Operation site: Unsanitary\nIncisions: 3\nYou mopped up the operating site."+nativeTools,"Stitches");
+  expect("Surg-E\nYou treated the source of the infection!\nPulse: Steady Status: Unconscious\nTemp: 98.6 Operation site: Unsanitary\nIt is becoming hard to see your work.\nIncisions: 2\nYou've made a neat incision."+nativeTools,"Stitches");
+  StableSequence.check();
   int checks=0;
   for(GameKnowledge.Case c:GameKnowledge.CASES)for(String st:new String[]{"Awake","Coming to","Unconscious","Near coma","Heart stopped","unreadable"})for(int n:new int[]{0,1,2,5})for(String pulse:new String[]{"Strong","Weak","Extremely weak"}){
    String raw="Diagnosis: "+c.name()+"\nPulse: "+pulse+" Status: "+st+"\nTemp: 99.5 Operation site: Clean\nIncisions: "+n+"\nBones: "+Math.max(0,c.broken())+" broken, "+Math.max(0,c.shattered())+" shattered"+ALL.replace(" Fix it","");
@@ -140,6 +163,6 @@ public final class MoveEvaluator {
    if(r.ranked.size()!=14)throw new AssertionError("not all visible actions considered");
    checks++;
   }
-  System.out.println("12 move preference fixtures and "+checks+" cross-state action ranking invariants passed");
+  System.out.println("14 move preference fixtures, 4 objective-sequence checks and "+checks+" cross-state action ranking invariants passed");
  }
 }
