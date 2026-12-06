@@ -10,7 +10,8 @@ public final class AutoGate {
   boolean unchanged=state.equals(lastState);
   // A visible diagnostic or fix button may be re-tapped once after a likely
   // missed gesture. Never endlessly spend tools on an unchanged observation.
-  boolean retry=unchanged&&action.equals(lastAction)&&(action.equals("Fix it")||action.equals("Ultrasound"))&&repeats==0&&now-sentAt>=1800;
+  boolean failedShock=action.equals("Defibrillator")&&state.contains("heart stopped")&&state.contains("electrocuted yourself");
+  boolean retry=unchanged&&action.equals(lastAction)&&repeats==0&&(failedShock&&now-sentAt>=350||(action.equals("Fix it")||action.equals("Ultrasound"))&&now-sentAt>=1800);
   if(unchanged&&!retry){invalidate();return false;}
   if(!action.equals(pending)||now-pendingAt>1800||Math.abs(x-px)>16||Math.abs(y-py)>16){pending=action;pendingState=state;px=x;py=y;votes=1;pendingAt=now;return false;}
   if(++votes<2)return false;
@@ -27,11 +28,12 @@ public final class AutoGate {
   if(n.isEmpty()&&(p.isEmpty()||s.isEmpty())||p.isEmpty()&&s.isEmpty()&&temp.isEmpty())return "";
   String b=Engine.get(t,"(\\d+)\\s+broken"),sh=Engine.get(t,"(\\d+)\\s+shattered");
   String feedback=Engine.get(t,"((?:you\\s+(?:made|mopped|stitched|splinted|scanned|sanitized|disinfected|used|fixed|pinned|gave|applied|failed|performed)|the patient falls into)[^.]{0,90})");
+  if(t.contains("electrocuted yourself"))feedback="electrocuted yourself";
   String site=Engine.get(t,"operation site\\s*[:;]?\\s*(unsanitary|unclean|not sanitized|clean)");
   java.util.List<String> tools=new java.util.ArrayList<>(Engine.available(raw));java.util.Collections.sort(tools);
   // Include stock only when the OCR associates a count with an actual tool.
   StringBuilder stock=new StringBuilder();
-  for(String tool:tools){String count=Engine.get(t,Engine.label(tool)+"\\s*(\\d{1,3})(?!\\d)");if(!count.isEmpty())stock.append(tool).append(count).append(';');}
+  for(String tool:tools){String count=Engine.get(t,"stock "+Engine.label(tool)+"\\s*(\\d{1,3})(?!\\d)");if(count.isEmpty())count=Engine.get(t,Engine.label(tool)+"\\s*(\\d{1,3})(?!\\d)");if(!count.isEmpty())stock.append(tool).append(count).append(';');}
   String diagnosis=GameKnowledge.identify(t)==null?"unknown":GameKnowledge.identify(t).name();
   return diagnosis+"|"+p+"|"+s+"|"+n+"|"+temp+"|"+b+"|"+sh+"|"+site+"|"+feedback+"|"+tools+"|"+stock;
  }
@@ -50,6 +52,10 @@ public final class AutoGate {
   if(g.offer("Fix it","x",100,100,19000)||g.offer("Fix it","x",100,100,19100))throw new AssertionError("bounded retry");
   g.reset();if(g.offer("Ultrasound","ocrA",100,100,20000)||!g.offer("Ultrasound","ocrB",100,100,20100))throw new AssertionError("same target across noisy fields");
   g.reset();if(g.offer("Anesthetic","s",100,100,22000))throw new AssertionError("first observation");g.softMiss(22300);if(!g.offer("Anesthetic","s",101,101,22600))throw new AssertionError("transient missing target must not erase consistent evidence");
-  System.out.println("13 tap-gate behavior checks passed");
+  g.reset();String failed="heart stopped|electrocuted yourself";
+  g.offer("Defibrillator",failed,100,100,23000);if(!g.offer("Defibrillator",failed,100,100,23100))throw new AssertionError("first shock");
+  if(g.offer("Defibrillator",failed,100,100,23500)||!g.offer("Defibrillator",failed,100,100,23600))throw new AssertionError("bounded emergency recovery");
+  if(g.offer("Defibrillator",failed,100,100,24000)||g.offer("Defibrillator",failed,100,100,24100))throw new AssertionError("do not blindly repeat unchanged emergency");
+  System.out.println("16 tap-gate behavior checks passed");
  }
 }
