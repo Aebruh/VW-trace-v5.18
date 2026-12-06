@@ -66,7 +66,7 @@ public final class KnowledgePlanner {
  }
  static int count(String t,String regex){String v=Engine.get(t,regex);return v.isEmpty()?-1:Integer.parseInt(v);}
  public String next(String raw,boolean green){
-  raw=FieldRepair.normalize(raw);String t=Engine.flat(raw);Set<String>a=Engine.available(raw);
+  raw=Engine.nativeEvidence(FieldRepair.normalize(raw));String t=Engine.flat(raw);Set<String>a=Engine.available(raw);
   boolean end=t.contains("surgery failed")||t.contains("surgery successful")||t.contains("surgery complete");
   if(end){reset();return out("Case ended","Result detected");}
   boolean prepped=t.contains("patient is prepped for surgery");
@@ -112,7 +112,7 @@ public final class KnowledgePlanner {
   if(tough&&n<2&&!ready)unlocked=false;
   if(a.contains("Antibiotics")||t.contains("performed lab work")||t.contains("already did lab work"))lab=true;
   if(lab)a.remove("Lab Kit");
-  if(Engine.blind(t)||a.size()==1&&a.contains("Sponge"))return pick(a,"Sponge","Interrupt: visibility blocks game actions");
+  if(Engine.visibilityBlocked(t,a)||a.size()==1&&a.contains("Sponge"))return pick(a,"Sponge","Interrupt: visibility blocks game actions");
   if(st.equals("heart stopped"))return pick(a,"Defibrillator","Interrupt: heart stopped");
   if(pulse.equals("extremely weak"))return pick(a,"Transfusion","Interrupt: critical pulse");
   if(t.contains("love struck")&&a.contains("Love Mallet"))return out("Love Mallet","Interrupt: seasonal objective");
@@ -128,6 +128,16 @@ public final class KnowledgePlanner {
   if(n==0&&rapid)return pick(a,"Stitches","Interrupt: initial rapid bleeding");
   if(n==0&&bleed&&c!=null&&(c.name().equals("Serious Head Injury")||c.name().equals("Serious Trauma")||c.name().equals("Massive Trauma"))&&a.contains("Stitches"))return out("Stitches","Interrupt: stop initial trauma bleeding before opening");
   if(c!=null&&c.name().equals("Broken Everything")&&ready&&!fixed)return pick(a,"Fix it","Visible optional objective button");
+  // In the native UI ordinary Fix it remains unlocked after closure.
+  // Preserve the access needed for pins or tough skin; reduce excess depth first.
+  if(Engine.nativeTitle(t)&&!undiagnosed&&n>=0){
+   int gate=tough?2:1;
+   if(n>gate&&s>0&&asleep&&(fixed||unlocked)&&a.contains("Stitches"))return out("Stitches","Native: reduce excess access before pins");
+   if(n>=gate&&s>0&&asleep&&a.contains("Pins")&&(fixed||unlocked))return out("Pins","Native: resolve shattered bones before closing");
+   if(n>0&&s==0&&asleep&&(fixed||unlocked)&&(!tough||n>2||fixed&&b==0)&&a.contains("Stitches"))return out("Stitches","Native: close before ordinary splints and Fix it");
+   if(n==0&&s==0&&!tough&&ready&&!fixed)return out("Fix it","Native: unlocked repair after closure");
+   if(n==0&&b>0&&!tough&&a.contains("Splint"))return out("Splint","Native: ordinary splint needs no incision");
+  }
   if(c==null&&fixed&&!undiagnosed){
    if(s>0&&n>=(tough?2:1)&&asleep&&a.contains("Pins"))return out("Pins","Repair confirmed shattered bone after objective");
    if(n>0&&asleep&&s<=0&&a.contains("Stitches"))return out("Stitches","Explicit completed objective; close remaining incisions");
