@@ -108,10 +108,10 @@ public final class HybridSolver {
   if(!Double.isFinite(best))best=terminal(x,r)+500;
   memo.put(key,best);return best;
  }
- record CacheKey(Patient patient,Rules rules,Set<String> visible){}
+ record CacheKey(Patient patient,Rules rules,Set<String> visible,boolean unrestricted){}
  static final Map<CacheKey,Choice> CACHE=Collections.synchronizedMap(new LinkedHashMap<CacheKey,Choice>(2048,.75f,true){protected boolean removeEldestEntry(Map.Entry<CacheKey,Choice> e){return size()>8192;}});
  public static Choice solve(Patient x,Rules r,Set<String> visible){
-  CacheKey key=new CacheKey(x,r,visible==null?Set.of():Set.copyOf(visible));
+  CacheKey key=new CacheKey(x,r,visible==null?Set.of():Set.copyOf(visible),visible==null);
   Choice cached=CACHE.get(key);if(cached!=null)return new Choice(cached.action,cached.cost,"Cached stochastic evaluation");
   Set<String> possible=options(x,r);if(visible!=null)possible.retainAll(visible);
   if(possible.isEmpty())return null;
@@ -205,6 +205,9 @@ public final class HybridSolver {
   Choice recovery=solve(scar,tumor,Set.of("Clamp","Scalpel","Sponge","Transfusion"));
   if(recovery==null||recovery.action.equals("Scalpel"))throw new AssertionError("deep cut risk recovery "+recovery);
   System.out.println("Three screenshot/complication regressions passed");
+  var arrestState=new Patient(4,0,0,0,5,986,60,2,0,0,false,3,false);
+  Patient failedShock=step(arrestState,tumor,"Defibrillator",1);
+  if(failedShock.dead||failedShock.heart!=2||!solve(failedShock,tumor,null).action.equals("Defibrillator"))throw new AssertionError("failed shock transition");
   int trials=0,wins=0,timeout=0,dead=0,turns=0;
   Random rng=new Random(2401);
   // Seeded benchmark of the surrogate model, not a live game test. Include
