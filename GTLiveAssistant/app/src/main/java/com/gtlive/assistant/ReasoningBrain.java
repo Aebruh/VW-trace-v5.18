@@ -70,6 +70,16 @@ public final class ReasoningBrain {
    return decide("Lab Kit","Rapid fever clue before other diagnostic moves");
   if(TrainedPolicy.FLU.contains(belief)&&labDone&&a.contains("Antibiotics"))
    return decide("Antibiotics","Confirmed flu objective");
+  // Outstanding game objectives take precedence over unrelated weighted suggestions.
+  if(v.shattered>0&&v.n>=0&&!v.status.isEmpty()){
+   if(v.n==0){
+    if(v.status.equals("awake")||v.status.equals("coming to"))return pick(a,"Anesthetic","Remaining shattered-bone game objective");
+    if(v.status.equals("unconscious")||v.status.equals("unconsious"))return pick(a,"Scalpel","Unlock bone objective in game");
+   }
+   if(v.n>0&&a.contains("Pins"))return decide("Pins","Advance shattered-bone game objective");
+  }
+  if(TrainedPolicy.BONE.contains(belief)&&v.shattered==0&&v.n>0&&a.contains("Stitches")&&v.status.equals("unconscious"))
+   return decide("Stitches","Bone objective closure");
   // Only resume closure when the relevant changing conditions are actually observed.
   if(objectiveFixed&&v.n>0&&a.contains("Stitches")&&v.status.equals("unconscious")&&!v.pulse.isEmpty()&&!Double.isNaN(v.heat)&&v.shattered==0)return decide("Stitches","Closure phase, interrupt checks passed");
   if(v.broken>0&&v.shattered==0&&v.n==0&&a.contains("Splint")&&!v.rapid)return decide("Splint","Remaining bone objective");
@@ -118,6 +128,8 @@ public final class ReasoningBrain {
    if(v.n>0&&TrainedPolicy.fixed(v.text)&&a.contains("Stitches"))return decide("Stitches","Objective completed");
   }
   if(a.contains(proposal)){
+   if(proposal.equals("Antibiotics")&&!TrainedPolicy.FLU.contains(belief)&&v.heat<=100.4&&!v.fast)return recover(v,a,belief);
+   if(proposal.equals("Lab Kit")&&!TrainedPolicy.FLU.contains(belief)&&v.heat<=100.4&&!v.fast&&!Engine.rising(v.text))return recover(v,a,belief);
    if(proposal.equals("Scalpel")&&((v.green&&!v.ready)||TrainedPolicy.FLU.contains(belief)||(belief.equals("arm")&&v.shattered==0)))
     return recover(v,a,belief);
    if(proposal.equals("Stitches")&&v.n>0&&!v.ready&&!TrainedPolicy.BONE.contains(belief)&&!TrainedPolicy.fixed(v.text)&&!belief.equals("nose")&&!v.rapid)
@@ -139,7 +151,7 @@ public final class ReasoningBrain {
   if(v.bleed&&v.n==0)score(scores,a,"Stitches",v.rapid?22:10);
   if(v.rapid&&v.n>0)score(scores,a,"Clamp",19);
   if(v.pulse.equals("weak"))score(scores,a,"Transfusion",v.rapid?23:11);
-  if(v.heat>98.6&&(v.fast||v.heat>=100.4||TrainedPolicy.FLU.contains(belief)||objectiveFixed))score(scores,a,labDone?"Antibiotics":"Lab Kit",7+Math.max(0,v.heat-98.6)*3);
+  if(v.heat>100.4||v.fast||TrainedPolicy.FLU.contains(belief))score(scores,a,labDone?"Antibiotics":"Lab Kit",7+Math.max(0,v.heat-98.6)*3);
   if(v.dirty&&v.n==0&&!objectiveFixed&&!v.text.contains("absolutely filthy"))score(scores,a,"Antiseptic",4+(v.fast?4:0));
   if(v.text.contains("hard to see your work"))score(scores,a,"Sponge",5);
   if(!scanDone&&!objectiveFixed&&!v.ready)score(scores,a,"Ultrasound",v.green||belief.equals("uncertain")?14:6);
@@ -194,7 +206,16 @@ public final class ReasoningBrain {
   check("flu with missing temperature",b.next("Diagnosis: Turtle Flu\nPulse: Strong Status: Awake\nIncisions: 0\nLab results: the patient has Turtle Flu.\nYou performed lab work on the patient.\nAntibiotics Sponge",false),"Antibiotics");
   b.reset();
   check("initial fast fever",b.next(head.replace("98.6","100")+"Patient's fever is climbing rapidly!"+bt,false),"Lab Kit");
-  System.out.println("19 reasoning regression cases passed");
+  b.reset();
+  String leg="The patient is absolutely filthy.\nDiagnosis: Broken Leg\nPulse: Strong Status: ";
+  String lt="\nSponge Anesthetic Stitches Scalpel Ultrasound Antiseptic Lab Kit\nAntibiotics Transfusion Splint";
+  check("leg shattered opening",b.next(leg+"Awake\nTemp: 98.6 Operation site: Unclean\nIncisions: 0\nBones: 0 broken, 1 shattered\nPatient is losing blood slowly.\nYou splinted a broken bone."+lt,false),"Anesthetic");
+  check("leg after unnecessary antibiotics",b.next(leg+"Awake\nTemp: 98.6 Operation site: Unsanitary\nIncisions: 0\nBones: 0 broken, 1 shattered\nYou used antibiotics to reduce the patient's infection."+lt,true),"Anesthetic");
+  check("leg resume after premature closure",b.next(leg+"Unconscious\nTemp: 98.76 Operation site: Unsanitary\nIncisions: 0\nBones: 0 broken, 1 shattered\nYou stitched up the last incision. The bleeding stopped."+lt,true),"Scalpel");
+  check("leg objective available",b.next(leg+"Unconscious\nTemp: 98.8 Operation site: Unsanitary\nIncisions: 1\nBones: 0 broken, 1 shattered"+lt+"\nPins",true),"Pins");
+  check("leg close after objective progress",b.next(leg+"Unconscious\nTemp: 98.9 Operation site: Unsanitary\nIncisions: 1\nBones: 1 broken, 0 shattered"+lt,true),"Stitches");
+  check("leg remaining broken bone",b.next(leg+"Unconscious\nTemp: 98.9 Operation site: Unsanitary\nIncisions: 0\nBones: 1 broken, 0 shattered"+lt,true),"Splint");
+  System.out.println("25 reasoning regression cases passed");
  }
  static void check(String name,String got,String want){if(!want.equals(got))throw new AssertionError(name+": expected "+want+" got "+got);}
 }
