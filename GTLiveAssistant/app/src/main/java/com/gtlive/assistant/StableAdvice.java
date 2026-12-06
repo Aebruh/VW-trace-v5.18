@@ -4,6 +4,7 @@ import java.util.Set;
 public final class StableAdvice {
  private String shown="",pending="",state="";
  private final KnowledgePlanner brain=new KnowledgePlanner();
+ private final TacticalPlanner.Sedation sedation=new TacticalPlanner.Sedation();
  private String autoReason="";
  private MoveEvaluator.Result lastEvaluation;
  public MoveEvaluator.Result lastEvaluation(){return lastEvaluation;}
@@ -12,7 +13,7 @@ public final class StableAdvice {
  private long pendingSince=0;
  public boolean needsConfirmation(){return votes>0;}
  public void resetDisplay(){shown="";pending="";state="";votes=0;pendingSince=0;}
- public void reset(){resetDisplay();brain.reset();autoReason="";lastEvaluation=null;}
+ public void reset(){resetDisplay();brain.reset();sedation.reset();autoReason="";lastEvaluation=null;}
  static String signature(String raw,boolean green){
   String t=Engine.norm(raw).replaceAll("\\s+"," ");
   String pulse=Engine.pulse(t);
@@ -32,7 +33,9 @@ public final class StableAdvice {
   KnowledgePlanner.Context prior=brain.context();
   String observed=brain.next(raw,green,true);
   if(observed.equals("Case ended")){reset();return observed;}
-  HybridSolver.Choice choice=HybridSolver.recommend(raw,prior,brain.context(),green);
+  boolean tracked=Engine.nativeTitle(Engine.flat(raw));
+  if(tracked)sedation.observe(raw);
+  HybridSolver.Choice choice=HybridSolver.recommend(raw,prior,brain.context(),green,tracked?sedation:null);
   if(choice!=null){lastEvaluation=null;autoReason=choice.explanation();return choice.action();}
   String candidate=brain.next(raw,green);
   ReasoningSupervisor.Decision d=ReasoningSupervisor.review(raw,candidate,brain.reason());
@@ -46,6 +49,10 @@ public final class StableAdvice {
     autoReason="Missing verified state; preserve required bone access";
     return "Reading bones";
    }
+  }
+  if(tracked&&action.equals("Anesthetic")&&!sedation.canRefresh()){
+   autoReason="Sedation window uncertain or previous action was anesthesia; verify before refreshing";
+   return "Check sedation";
   }
   return action;
  }
