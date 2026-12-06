@@ -49,6 +49,23 @@ public final class LayoutReader {
    for(String tool:Engine.TOOLS){String p=Engine.label(tool);if(java.util.regex.Pattern.compile(p,java.util.regex.Pattern.CASE_INSENSITIVE).matcher(s).find()){labels.add(tool);rest=rest.replaceAll("(?i)"+p," ");}}
    if(!labels.isEmpty()&&rest.replaceAll("[\\s\\d!.,:|…]","").isEmpty())for(String tool:labels)b.append(tool).append('\n');
   }
+  // Match an isolated stock number just above each visible tool label.
+  // Do not attach arbitrary row numbers or numbers from patient statistics.
+  for(Text.Line label:lines){
+   Rect r=label.getBoundingBox();if(r==null)continue;
+   String name=expand(label.getText()).trim();
+   String tool=null;for(String candidate:Engine.TOOLS)if(candidate.equalsIgnoreCase(name)){tool=candidate;break;}
+   if(tool==null)continue;
+   Text.Line best=null;float bestDistance=Float.MAX_VALUE;
+   for(Text.Line number:lines){
+    Rect q=number.getBoundingBox();if(q==null||!number.getText().trim().matches("\\d{1,3}"))continue;
+    float dy=r.centerY()-q.centerY(),dx=Math.abs(r.centerX()-q.centerX());
+    if(dy<r.height()*.5f||dy>r.height()*3.5f||dx>Math.max(r.width()*.65f,r.height()*1.5f))continue;
+    float distance=dy+dx*2;
+    if(distance<bestDistance){bestDistance=distance;best=number;}
+   }
+   if(best!=null)b.append("Stock ").append(tool).append(' ').append(best.getText().trim()).append('\n');
+  }
   return FieldRepair.normalize(b.toString());
  }
 }
