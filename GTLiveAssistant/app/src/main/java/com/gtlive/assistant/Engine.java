@@ -39,6 +39,29 @@ public final class Engine {
  static boolean fast(String t){return t.matches(".*(?:fever|temperature).{0,28}climbing\\s+rapidly.*");}
  static boolean rising(String t){return fast(t)||t.matches(".*fever.{0,25}(?:climbing|rising).*");}
  static boolean blind(String t){return t.contains("can't see what you are doing")||t.contains("cannot see what you are doing")||t.contains("impossible to see anything");}
+ static boolean nativeTitle(String t){return t.matches(".*\\b(?:surg|train)\\s*[-– ]\\s*e\\b.*");}
+ static boolean nativeComplete(String raw){
+  String t=flat(raw);
+  return nativeTitle(t)&&!pulse(t).isEmpty()&&!status(t).isEmpty()&&!inc(t).isEmpty()&&!temp(t).isEmpty()&&available(raw).size()>=5;
+ }
+ // The native panel omits zero-valued bone fields, unlike the simulator.
+ // Only infer omissions from a complete diagnosed panel; never from a
+ // truncated counter or a visibility-blocked screen.
+ static String nativeEvidence(String raw){
+  String t=flat(raw);Set<String>a=available(raw);
+  if(!nativeComplete(raw)||blind(t)||a.contains("Ultrasound")||t.contains("not been diagnosed"))return raw;
+  String b=get(t,"(\\d+)\\s+broken"),s=get(t,"(\\d+)\\s+shattered");
+  if(!t.contains("bones")&&b.isEmpty()&&s.isEmpty()&&a.contains("Splint")&&a.contains("Stitches"))return raw+"\nBones: 0 broken, 0 shattered";
+  // A well-formed single-counter line with no trailing comma is native UI.
+  for(String line:norm(raw).split("\\n")){
+   if(b.isEmpty()&&line.matches(".*\\bbones\\s*:\\s*\\d+\\s+shattered\\s*"))return raw+"\n0 broken";
+   if(s.isEmpty()&&line.matches(".*\\bbones\\s*:\\s*\\d+\\s+broken\\s*"))return raw+"\n0 shattered";
+  }
+  return raw;
+ }
+ static boolean visibilityBlocked(String t,Set<String>a){
+  return blind(t)||nativeTitle(t)&&a.size()==1&&a.contains("Sponge")&&!inc(t).isEmpty();
+ }
  static boolean livePanel(String raw){
   String t=flat(raw);
   boolean title=t.matches(".*\\b(?:surg|train)\\s*[-– ]\\s*e\\b.*");
