@@ -14,7 +14,7 @@ public final class TacticalPlanner {
    &&!t.contains("hemophiliac")&&!t.contains("hyperactive")&&!t.contains("vicious");
  }
  static String route(TrainingSimulator sim,boolean shortcut){
-  var x=sim.state().patient();Set<String> a=sim.legal();
+  var x=sim.state().patient();Set<String> a=sim.policyLegal();
   if(a.isEmpty())return "";
   if(x.heart()>0&&a.contains("Defibrillator"))return "Defibrillator";
   if(x.sight()==2&&a.contains("Sponge"))return "Sponge";
