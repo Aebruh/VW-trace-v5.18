@@ -39,6 +39,11 @@ public final class Engine {
  static boolean fast(String t){return t.matches(".*(?:fever|temperature).{0,28}climbing\\s+rapidly.*");}
  static boolean rising(String t){return fast(t)||t.matches(".*fever.{0,25}(?:climbing|rising).*");}
  static boolean blind(String t){return t.contains("can't see what you are doing")||t.contains("cannot see what you are doing")||t.contains("impossible to see anything");}
+ static boolean forcedVisibility(String raw){
+  String t=flat(raw);Set<String>a=available(raw);
+  boolean anchor=t.contains("give up")&&(t.contains("surg-e")||t.contains("train-e")||t.contains("incisions")||t.contains("pulse")||t.contains("status"));
+  return anchor&&blind(t)&&a.contains("Sponge");
+ }
  static boolean urgent(String raw,String candidate){
   String t=flat(raw), p=pulse(t), v=temp(t);double f=v.isEmpty()?98.6:Double.parseDouble(v);
   return candidate.equals("Defibrillator")||candidate.equals("Sponge")&&blind(t)||
@@ -139,7 +144,9 @@ public final class Engine {
   check("heart stop","Status: Heart stopped!\nDefibrillator Sponge",false,"Defibrillator");
   Set<String> clipped=available("Anesth...\nUltraso...\nAntisep...\nAntibio...\nTransfu...\nClamp\nLab Kit");
   if(!clipped.containsAll(Set.of("Anesthetic","Ultrasound","Antiseptic","Antibiotics","Transfusion","Clamp","Lab Kit")))throw new AssertionError("Clipped tool labels");
-  System.out.println("10 game-engine regressions passed");
+  if(!forcedVisibility("Surg-E\nIncisions: 4\nYou can't see what you are doing!\n156\nSponge\nGive up!"))throw new AssertionError("single-tool panel");
+  if(forcedVisibility("You can't see what you are doing!\nSponge"))throw new AssertionError("not a panel");
+  System.out.println("12 game-engine regressions passed");
  }
  static void check(String name,String raw,boolean green,String want){
   String got=advise(raw,green);if(!want.equals(got))throw new AssertionError(name+": expected "+want+" got "+got);
