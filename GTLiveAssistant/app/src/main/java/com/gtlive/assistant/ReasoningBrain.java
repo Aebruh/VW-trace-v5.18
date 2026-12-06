@@ -215,7 +215,24 @@ public final class ReasoningBrain {
   check("leg objective available",b.next(leg+"Unconscious\nTemp: 98.8 Operation site: Unsanitary\nIncisions: 1\nBones: 0 broken, 1 shattered"+lt+"\nPins",true),"Pins");
   check("leg close after objective progress",b.next(leg+"Unconscious\nTemp: 98.9 Operation site: Unsanitary\nIncisions: 1\nBones: 1 broken, 0 shattered"+lt,true),"Stitches");
   check("leg remaining broken bone",b.next(leg+"Unconscious\nTemp: 98.9 Operation site: Unsanitary\nIncisions: 0\nBones: 1 broken, 0 shattered"+lt,true),"Splint");
-  System.out.println("25 reasoning regression cases passed");
+  // Check a state family rather than only the screenshots that exposed the bug.
+  int variants=0;
+  for(String kind:new String[]{"Broken Arm","Broken Leg","Serious Trauma"})
+   for(String modifier:new String[]{"","The patient is absolutely filthy.\n","The patient is hyperactive.\n"})
+    for(String site:new String[]{"Clean","Unsanitary"})
+     for(String heat:new String[]{"98.6","99.2","100.0"})
+      for(boolean g:new boolean[]{false,true})
+       for(boolean lab:new boolean[]{false,true}){
+        String header=modifier+"Diagnosis: "+kind+"\nPulse: Strong Status: ";
+        String common="\nTemp: "+heat+" Operation site: "+site+"\n";
+        String stock="\nSponge Anesthetic Stitches Scalpel Ultrasound Antiseptic Lab Kit Transfusion Splint"+(lab?" Antibiotics":"");
+        ReasoningBrain test=new ReasoningBrain();
+        check("variant awake",test.next(header+"Awake"+common+"Incisions: 0\nBones: 0 broken, 1 shattered"+stock,g),"Anesthetic");
+        check("variant open objective",test.next(header+"Unconscious"+common+"Incisions: 0\nBones: 0 broken, 1 shattered"+stock,g),"Scalpel");
+        check("variant objective progress",test.next(header+"Unconscious"+common+"Incisions: 1\nBones: 0 broken, 1 shattered"+stock+"\nPins",g),"Pins");
+        variants+=3;
+       }
+  System.out.println("25 reasoning regressions plus "+variants+" state-family assertions passed");
  }
  static void check(String name,String got,String want){if(!want.equals(got))throw new AssertionError(name+": expected "+want+" got "+got);}
 }
