@@ -24,6 +24,7 @@ public final class StableAdvice {
   int heat=(int)Math.floor(Double.parseDouble(temp)/2);
   return pulse+"|"+status+"|"+inc+"|"+site+"|"+bones+"|"+green+"|"+ready+"|"+heat+"|"+last+"|"+Engine.rapid(t)+"|"+Engine.fast(t)+"|"+Engine.blind(t)+"|"+String.valueOf(GameKnowledge.identify(t)==null?"unknown":GameKnowledge.identify(t).name());
  }
+ public String nextAuto(String raw,boolean green){return brain.next(FieldRepair.normalize(raw),green);}
  public String next(String raw,boolean green,long now){
   raw=FieldRepair.normalize(raw);
   String sig=signature(raw,green);
