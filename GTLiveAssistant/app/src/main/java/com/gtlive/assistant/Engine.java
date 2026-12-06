@@ -17,9 +17,13 @@ public final class Engine {
    String clipped=line.trim().replaceAll("[.\\u2026]+","").trim();
    String[][] aliases={{"anesth","Anesthetic"},{"ultraso","Ultrasound"},{"antisep","Antiseptic"},{"antibio","Antibiotics"},{"transfu","Transfusion"},{"defibri","Defibrillator"}};
    for(String[] pair:aliases)if(clipped.matches(pair[0]+"[a-z]{0,3}(?:\\s+\\d+)?"))out.add(pair[1]);
-   String rest=line.trim();Set<String> seen=new HashSet<>();
-   for(String tool:TOOLS)if(Pattern.compile(label(tool)).matcher(line).find()){seen.add(tool);rest=rest.replaceAll(label(tool)," ");}
-   if(seen.size()>=2||rest.replaceAll("[0-9\\s!.,:|]","").isEmpty())out.addAll(seen);
+   // A tool row may contain multiple shortened labels, not just one.
+   // Expand only on rows containing tool labels and no prose.
+   String expanded=line;
+   for(String[] pair:aliases)expanded=expanded.replaceAll("(?i)(?<![a-z])"+pair[0]+"[a-z]{0,3}(?:\\.{1,3}|…)?(?![a-z])",pair[1].toLowerCase(Locale.ROOT));
+   String rest=expanded.trim();Set<String> seen=new HashSet<>();
+   for(String tool:TOOLS)if(Pattern.compile(label(tool)).matcher(expanded).find()){seen.add(tool);rest=rest.replaceAll(label(tool)," ");}
+   if(rest.replaceAll("[0-9\\s!.,:|…]","").isEmpty()||seen.size()>=2&&!line.matches(".*(?:patient|you |diagnosis|operation site|fever|blood).*"))out.addAll(seen);
   }
   return out;
  }
