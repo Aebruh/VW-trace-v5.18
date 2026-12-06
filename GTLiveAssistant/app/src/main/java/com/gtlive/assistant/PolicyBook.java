@@ -33,9 +33,10 @@ public final class PolicyBook {
   }
  }
  static String choose(TrainingSimulator sim,PolicyBook book,Random rng,boolean train){
-  var legal=sim.legal();if(legal.isEmpty())return "";
+  var legal=sim.policyLegal();if(legal.isEmpty())return "";
   var x=sim.state().patient();var r=sim.setup.rules();
-  String baseline=sim.baseline();
+  String baseline=sim.baseline();if(baseline.isEmpty())return "";
+  if(!train&&TacticalPlanner.head(sim.setup.diagnosis())&&sim.setup.fail()<=TacticalPlanner.MAX_EXPERT_FAIL&&sim.setup.modifiers()==0)return TacticalPlanner.choose(sim);
   // Never explore over a final emergency opportunity or mandatory visibility.
   if(x.heart()>0||x.sight()==2||x.blood()<=18||!sim.state().diagnosed())return baseline;
   Key k=key(x,r,sim.state().diagnosed());
