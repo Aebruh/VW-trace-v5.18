@@ -136,7 +136,7 @@ public final class KnowledgePlanner {
   boolean depthOnly=c.name().equals("Broken Everything")||c.name().equals("Nose Job");
   int requiredDepth=Math.max(c.depth(),tough&&(c.fix()||c.broken()!=0||c.shattered()!=0)?2:0);
   boolean needsDepth=(c.fix()&&!fixed&&!unlocked&&!ready||depthOnly&&!opened)&&n<requiredDepth;
-  if((b<0||s<0)&&needsDepth&&!pulse.isEmpty()&&!st.isEmpty()&&!Double.isNaN(temp)){
+  if((b<0||s<0)&&needsDepth&&(pulse.equals("strong")||pulse.equals("steady")||pulse.equals("weak")&&!bleed)&&!st.isEmpty()&&!Double.isNaN(temp)){
    if(st.equals("awake")||st.equals("coming to"))return pick(a,"Anesthetic","Partial observation: common objective prefix; bone count can wait");
    if(asleep)return pick(a,"Scalpel","Partial observation: known required depth; bone count can wait");
   }
