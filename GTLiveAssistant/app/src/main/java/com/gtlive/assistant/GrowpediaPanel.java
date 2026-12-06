@@ -83,7 +83,11 @@ final class GrowpediaPanel {
   raw.append("Growpedia enabled:");
   for(String tool:active.keySet())raw.append(" ").append(tool).append(";");
   raw.append('\n');
-  return new Panel(raw.toString(),active);
+  for(Text.Line l:lines){Rect r=l.getBoundingBox();if(r!=null&&Math.abs(r.centerY()-log.centerY())<=Math.max(r.height(),log.height())){
+   String entry=Engine.get(Engine.flat(l.getText()),"(\\d+)\\s+entr(?:y|ies)");
+   if(!entry.isEmpty())raw.append("Growpedia log count: ").append(entry).append('\n');
+  }}
+  return new Panel(FieldRepair.normalize(raw.toString()),active);
  }
  static double median(List<Double> v){Collections.sort(v);return v.get(v.size()/2);}
 }
