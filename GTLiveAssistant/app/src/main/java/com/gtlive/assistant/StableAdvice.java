@@ -25,10 +25,11 @@ public final class StableAdvice {
   return pulse+"|"+status+"|"+inc+"|"+site+"|"+bones+"|"+green+"|"+ready+"|"+heat+"|"+last+"|"+Engine.rapid(t)+"|"+Engine.fast(t)+"|"+Engine.blind(t)+"|"+String.valueOf(GameKnowledge.identify(t)==null?"unknown":GameKnowledge.identify(t).name());
  }
  public String next(String raw,boolean green,long now){
+  raw=FieldRepair.normalize(raw);
   String sig=signature(raw,green);
   Set<String>a=Engine.available(raw);
   String candidate=brain.next(raw,green);
-  if(a.contains(candidate)&&(Engine.urgent(raw,candidate)||brain.reason().startsWith("Interrupt:")||brain.reason().equals("Confirmed flu objective")||brain.reason().equals("Rapid fever clue before other diagnostic moves"))){shown=candidate;pending="";votes=0;state=sig;return shown;}
+  if(a.contains(candidate)&&(Engine.urgent(raw,candidate)||brain.reason().startsWith("Interrupt:")||brain.reason().equals("Confirmed flu objective")||brain.reason().equals("Rapid fever clue before other diagnostic moves")||brain.reason().startsWith("Partial observation:")||candidate.equals("Ultrasound")&&brain.reason().startsWith("Ambiguous diagnosis")||candidate.equals("Ultrasound")&&brain.reason().startsWith("Confirm zero-depth"))){shown=candidate;pending="";votes=0;state=sig;return shown;}
   if(candidate.equals("Case ended")){reset();return candidate;}
   if(sig.isEmpty()){shown="";state="";pending="";votes=0;return a.contains(candidate)?"Reading stats":candidate;}
   if(!a.contains(candidate)){shown="";pending="";votes=0;state=sig;return candidate;}
@@ -57,7 +58,11 @@ public final class StableAdvice {
   check(a.next("Diagnosis: Turtle Flu\nPulse: Strong Status: Awake\nIncisions: 0\nYou performed lab work on the patient.\nAntibio...\nSponge",false,2000),"Antibiotics");
   a.reset();
   check(a.next("The patient has not been diagnosed.\nPulse: Strong Status: Awake\nTemp: 100 Operation site: Unclean\nIncisions: 0\nPatient's fever is climbing rapidly!\nLab Kit Ultrasound Sponge",false,3000),"Lab Kit");
-  System.out.println("7 end-to-end text-to-overlay sequence assertions passed");
+  a.reset();
+  check(a.next("The patient has not been diagnosed.\nPulse: Strong Status: Awake\nIncisions: 0\nUltrasound Sponge Lab Kit",false,4000),"Ultrasound");
+  a.reset();
+  check(a.next("Diagnosis: Massive Trauma\nPulse: Strong\nTemp: 101\nIncisions: 0\nBones: 3 broken, 2 shattered\nPatient's fever is climbing.\nLab Kit Sponge Anesthetic",false,5000),"Lab Kit");
+  System.out.println("9 text-to-overlay sequence assertions passed");
  }
  private static void check(String got,String want){if(!got.equals(want))throw new AssertionError("Expected "+want+" got "+got);}
 }
