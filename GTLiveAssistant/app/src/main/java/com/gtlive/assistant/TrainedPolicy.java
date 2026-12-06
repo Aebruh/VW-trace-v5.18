@@ -65,7 +65,7 @@ public final class TrainedPolicy {
   for(String[] x:aliases)for(int j=1;j<x.length;j++)if(t.contains(x[j]))return x[0];
   return "";
  }
- static boolean fixed(String t){return t.contains("problem has been fixed")||t.contains("problem has been repaired")||t.contains("successfully fixed")||t.contains("patient has been fixed")||t.contains("fixed the problem")||t.contains("problem is fixed")||t.contains("diagnosis has been fixed")||t.contains("you fixed")||t.contains("problem was fixed");}
+ static boolean fixed(String t){return t.contains("you excised the tumor")||t.contains("you excised the tumour")||t.contains("problem has been fixed")||t.contains("problem has been repaired")||t.contains("successfully fixed")||t.contains("patient has been fixed")||t.contains("fixed the problem")||t.contains("problem is fixed")||t.contains("diagnosis has been fixed")||t.contains("you fixed")||t.contains("problem was fixed");}
  static int depth(String k){return switch(k){case "arm","bird","turtle","monkey"->0;case "leg","nose","lung","kidney","head"->1;case "heart","liver","worldlock","truck","trauma"->2;case "spine","appendix","massive"->3;case "brain"->5;default->99;};}
  public static String advise(String raw,boolean green){
   String t=Engine.flat(raw);Set<String>a=Engine.available(raw);
