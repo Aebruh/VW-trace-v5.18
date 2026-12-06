@@ -11,7 +11,7 @@ public final class SurgeryTablebase {
  public record Profile(int depth,boolean tough,boolean button){
   int id(){return depth*4+(tough?2:0)+(button?1:0);}
   int gate(){return tough?2:1;}
-  int required(){return tough?Math.max(2,depth+1):depth;}
+  int required(){return tough?Math.max(2,depth):depth;}
  }
  /** Phase 0: depth objective outstanding; 1: repair button unlocked;
   * 2: primary objective complete. Sleep is a structural abstraction. */
@@ -28,7 +28,7 @@ public final class SurgeryTablebase {
   List<Edge> a=new ArrayList<>(6);
   if(!x.valid()||x.goal())return a;
   int n=x.n,b=x.b,s=x.s,phase=x.phase,g=p.gate();
-  int needed=Math.max(phase==0?p.required():0,Math.max(s>0?g:0,p.tough&&b>0?g:0));
+  int needed=Math.max(phase==0?p.required():0,Math.max(s>0?g:0,p.tough&&(b>0||phase==1)?g:0));
   if(n<needed&&x.sleep){
    int nextPhase=phase==0&&n+1>=p.required()?(p.button?1:2):phase;
    add(a,"Scalpel",new State(n+1,b,s,nextPhase,true),110);
