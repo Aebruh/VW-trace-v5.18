@@ -22,6 +22,15 @@ public final class GameKnowledge {
   new Tool("Clamp","open incision and bleeding; tough skin gate","reduce bleeding without closing","no improvement","not bleeding",1),
   new Tool("Love Mallet","love struck","remove seasonal modifier","no improvement","not love struck",1)
  );
+ public record Modifier(String name,String effect){}
+ public static final List<Modifier> MODIFIERS=List.of(
+  new Modifier("Tough skin","Maintain two incisions for locked repair actions; do not close below required access early."),
+  new Modifier("Hyperactive","Shorter sleep and waking window; re-evaluate after each move."),
+  new Modifier("Hemophiliac","More blood loss per turn; preserve reserve."),
+  new Modifier("Antibiotic resistance","Smaller temperature reduction; re-evaluate trend."),
+  new Modifier("Absolutely filthy","Cleanliness degrades faster; preparation may be inefficient."),
+  new Modifier("Love struck","Seasonal progressive sleep; mallet removes condition.")
+ );
  public record Case(String name,int depth,boolean fix,boolean flu,int broken,int shattered,String clues,String special,String[] aliases){}
  static Case c(String name,int depth,boolean fix,boolean flu,int b,int s,String clues,String special,String... aliases){return new Case(name,depth,fix,flu,b,s,clues,special,aliases);}
  public static final List<Case> CASES=List.of(
@@ -69,6 +78,8 @@ public final class GameKnowledge {
   int d=Math.max(c.depth,c.shattered>0?access:0);
   if(tough&&(c.fix||c.broken!=0))d=Math.max(d,2);
   List<String> p=new ArrayList<>();
+  if(c.clues.contains("bleeding"))p.add("Stop active bleeding if needed");
+  if(c.clues.contains("fever")&&!c.clues.contains("stable"))p.add("Lab Kit / Antibiotics if heat requires");
   if(!c.name.equals("Nose Job"))p.add("Ultrasound");
   if(d>0){p.add("Anesthetic");p.add("Scalpel x"+d);}
   if(c.shattered>0)p.add("Pins x"+c.shattered);
