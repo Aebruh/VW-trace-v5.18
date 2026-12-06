@@ -34,7 +34,7 @@ public final class StableAdvice {
   if(sig.isEmpty()){shown="";state="";pending="";votes=0;return a.contains(candidate)?"Reading stats":candidate;}
   if(!a.contains(candidate)){shown="";pending="";votes=0;state=sig;return candidate;}
   boolean changed=!sig.equals(state);
-  if(changed){shown="";state=sig;pending="";votes=0;}
+  if(changed){shown="";state=sig;if(!candidate.equals(pending)){pending="";votes=0;}}
   if(candidate.equals(shown)){pending="";votes=0;return shown;}
   if(!candidate.equals(pending)){pending=candidate;votes=1;pendingSince=now;}else votes++;
   if(votes>=2&&now-pendingSince>=35){shown=candidate;pending="";votes=0;return shown;}
@@ -62,7 +62,11 @@ public final class StableAdvice {
   check(a.next("The patient has not been diagnosed.\nPulse: Strong Status: Awake\nIncisions: 0\nUltrasound Sponge Lab Kit",false,4000),"Ultrasound");
   a.reset();
   check(a.next("Diagnosis: Massive Trauma\nPulse: Strong\nTemp: 101\nIncisions: 0\nBones: 3 broken, 2 shattered\nPatient's fever is climbing.\nLab Kit Sponge Anesthetic",false,5000),"Lab Kit");
-  System.out.println("9 text-to-overlay sequence assertions passed");
+  a.reset();
+  String truck="Diagnosis: Broken Everything\nPulse: Strong Status: Awake\nTemp: 99 Operation site: Unsanitary\nIncisions: 0\nBones: 0 broken, 4 shattered\nSponge Anesth... Stitches Scalpel Ultraso... Antisep...\nLab Kit Transfu... Splint";
+  check(a.next(truck,false,6000),"Confirming");
+  check(a.next(truck.replace("Temp: 99","Temp: 99.2").replace("Pulse: Strong","Pulse: Steady"),false,6100),"Antiseptic");
+  System.out.println("11 text-to-overlay sequence assertions passed");
  }
  private static void check(String got,String want){if(!got.equals(want))throw new AssertionError("Expected "+want+" got "+got);}
 }
