@@ -28,18 +28,18 @@ public final class SurgeryTablebase {
   List<Edge> a=new ArrayList<>(6);
   if(!x.valid()||x.goal())return a;
   int n=x.n,b=x.b,s=x.s,phase=x.phase,g=p.gate();
-  int needed=Math.max(phase==0?p.required():0,Math.max(s>0?g:0,p.tough&&(b>0||phase==1)?g:0));
+  int needed=Math.max(phase==0?p.required():0,Math.max(s>0?1:0,p.tough&&(b>0||phase==1)?g:0));
   if(n<needed&&x.sleep){
    int nextPhase=phase==0&&n+1>=p.required()?(p.button?1:2):phase;
    add(a,"Scalpel",new State(n+1,b,s,nextPhase,true),110);
   }
   if(!x.sleep&&(n<needed||n>0))add(a,"Anesthetic",new State(n,b,s,phase,true),100);
-  if(s>0&&n>=g&&x.sleep)add(a,"Pins",new State(n,b+1,s-1,phase,true),100);
+  if(s>0&&n>=1&&x.sleep)add(a,"Pins",new State(n,b+1,s-1,phase,true),100);
   if(b>0&&(!p.tough||n>=g&&x.sleep))add(a,"Splint",new State(n,b-1,s,phase,x.sleep),100);
   if(phase==1&&p.button&&(!p.tough||n>=g&&x.sleep))add(a,"Fix it",new State(n,b,s,2,x.sleep),100);
   // A closure that removes still-required access is not useful: preserve the
   // prerequisite except when the risk layer explicitly chooses an emergency.
-  int floor=Math.max(s>0?g:0,p.tough&&(b>0||phase==1)?g:0);
+  int floor=Math.max(s>0?1:0,p.tough&&(b>0||phase==1)?g:0);
   if(phase==0)floor=Math.max(floor,p.required());
   if(n>floor&&x.sleep)add(a,"Stitches",new State(n-1,b,s,phase,true),100);
   // A phase-0 state at required depth is an observation contradiction, not an
