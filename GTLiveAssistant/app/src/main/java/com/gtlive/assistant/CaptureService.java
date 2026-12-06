@@ -24,7 +24,7 @@ public class CaptureService extends Service {
  for(int yy=y;yy<y+ch;yy+=Math.max(1,ch/80))for(int xx=x;xx<x+cw;xx+=Math.max(1,cw/100)){int off=yy*stride+xx*px;if(off+2<b.limit()){hash=(hash^(b.get(off)&255))*0x100000001b3L;hash=(hash^(b.get(off+1)&255))*0x100000001b3L;hash=(hash^(b.get(off+2)&255))*0x100000001b3L;}}
  if(hasHash&&hash==previousHash&&now-lastStart<350&&!autoEnabled&&!stability.needsConfirmation()&&recognitionRetries==0)return;if(!busy.compareAndSet(false,true))return;lastStart=now;previousHash=hash;hasHash=true;final int gen=generation,token=autoToken;final int frameX=x,frameY=y,frameW=cw,frameH=ch,screenW=w,screenH=h;
  // Copy only the selected rectangle, scaled to a recognition-friendly width.
- int ow=Math.min(cw,1300),oh=Math.max(1,ch*ow/cw);
+ int ow=Math.min(cw,w<h?1800:1300),oh=Math.max(1,ch*ow/cw);
  Bitmap out=Bitmap.createBitmap(ow,oh,Bitmap.Config.ARGB_8888);
  int[] pixels=new int[ow*oh];byte[] rowBytes=new byte[cw*px];
  for(int row=0;row<oh;row++){int off=(y+row*ch/oh)*stride+x*px;b.position(off);b.get(rowBytes,0,cw*px);
@@ -33,7 +33,7 @@ public class CaptureService extends Service {
  // Alternate the raw and contrast-normalized frame when a required field is missing.
  final int retry=recognitionRetries;
  final Bitmap source=retry>0&&ow<1100?Bitmap.createScaledBitmap(out,Math.min(1500,ow*2),Math.max(1,(int)((long)oh*Math.min(1500,ow*2)/ow)),true):out;
- final Bitmap input=retry%3==1?enhance(source,false):retry%3==2?enhance(source,true):source;
+ final Bitmap input=w<h?source:retry%3==1?enhance(source,false):retry%3==2?enhance(source,true):source;
  FocusedFields.read(recognizer,input,source,command->bg.post(command),retry).addOnCompleteListener(command->bg.post(command),task->{try{if(!stopped&&gen==generation){String answer="OCR failed";if(task.isSuccessful()){Text result=task.getResult().positioned();String raw=task.getResult().raw();String flat=Engine.flat(raw);boolean valid=!Engine.pulse(flat).isEmpty()&&!Engine.status(flat).isEmpty()&&!Engine.inc(flat).isEmpty(); boolean urgentPartial=(flat.contains("incisions")||flat.contains("patient")||flat.contains("give up"))&&Engine.available(raw).size()>=2&&(Engine.pulse(flat).equals("extremely weak")||Engine.status(flat).equals("heart stopped"));boolean partialGame=Engine.available(raw).size()>=2&&(flat.contains("diagnosis:")||flat.contains("patient"))&&(flat.contains("incisions")||flat.contains("pulse")||flat.contains("status"));if(valid||urgentPartial||partialGame||Engine.forcedVisibility(raw)||Engine.livePanel(raw)){misses=0;boolean green=greenIncision(result,source);
  if(autoEnabled&&token==autoToken){
   autoPhase="PLAN: evaluating current state";answer=stability.nextAuto(raw,green);
