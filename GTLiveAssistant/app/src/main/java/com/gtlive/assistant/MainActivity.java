@@ -12,7 +12,8 @@ public class MainActivity extends Activity {
  void showKnowledge(){
  StringBuilder b=new StringBuilder("GROWTOPIA GAME ONLY\nNominal plans omit random complications. Follow observed game state; exact server probabilities are unknown.\n\nTOOLS\n");
  for(GameKnowledge.Tool t:GameKnowledge.TOOLS)b.append(t.name()).append("\nRequires: ").append(t.requires()).append("\nEffect: ").append(t.effect()).append("\nWaste: ").append(t.waste()).append("\nFailure: ").append(t.failure()).append("\n\n");
- b.append("DIAGNOSIS PLANS\n");
+ b.append("MODIFIERS\n");for(GameKnowledge.Modifier mod:GameKnowledge.MODIFIERS)b.append(mod.name()).append(": ").append(mod.effect()).append("\n");
+ b.append("\nDIAGNOSIS PLANS\n");
  for(GameKnowledge.Case c:GameKnowledge.CASES)b.append(c.name()).append("\nClues: ").append(c.clues()).append("\nNominal: ").append(GameKnowledge.route(c,false)).append("\nSpecial: ").append(c.special()).append("\n\n");
  TextView content=new TextView(this);content.setText(b.toString());content.setPadding(24,12,24,12);content.setTextIsSelectable(true);
  ScrollView scroll=new ScrollView(this);scroll.addView(content);new AlertDialog.Builder(this).setTitle("Game knowledge").setView(scroll).setPositiveButton("Close",null).show();
