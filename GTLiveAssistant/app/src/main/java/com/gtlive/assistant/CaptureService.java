@@ -78,7 +78,7 @@ public class CaptureService extends Service {
   if(action.equals("Case ended")){main.post(()->{if(token==autoToken)disableAuto("Case ended");});return;}
   String fingerprint=AutoGate.fingerprint(raw);
   if(!Engine.available(raw).contains(action)||fingerprint.isEmpty()){
-   if(!action.equals("Confirming"))main.post(()->unresolvedAuto(action,token));
+   main.post(()->{if(action.equals("Confirming")){if(autoEnabled&&token==autoToken&&gate.timedOut(SystemClock.elapsedRealtime()))disableAuto("Auto stopped: no verified game response");}else unresolvedAuto(action,token);});
    return;
   }
   android.graphics.PointF loc=ToolTarget.locate(result,image,action);
