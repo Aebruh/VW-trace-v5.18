@@ -129,6 +129,9 @@ public final class MoveEvaluator {
     Result r=evaluate(raw,a,p.reason(),p.context());
     if(!r.action.equals("Stitches")||r.ranked.stream().anyMatch(x->x.action.equals("Scalpel")&&Double.isFinite(x.value)))throw new AssertionError("reopening a completed objective "+r);
    }
+   String newPatient="Surg-E\nThe patient has not been diagnosed.\nPulse: Strong Status: Awake\nTemp: 98.6 Operation site: Clean\nIncisions: 0\nUltrasound Sponge Anesthetic Scalpel\nGive up!";
+   String next=p.next(newPatient,false);
+   if(p.context().fixed()||!next.equals("Ultrasound"))throw new AssertionError("stale completed objective on next patient "+next);
    p.reset();
    String raw="Diagnosis: Brain Tumor\nPulse: Strong Status: Unconscious\nTemp: 98.6 Operation site: Clean\nIncisions: 4"+tools;
    Result r=evaluate(raw,p.next(raw,false),p.reason(),p.context());
@@ -163,6 +166,6 @@ public final class MoveEvaluator {
    if(r.ranked.size()!=14)throw new AssertionError("not all visible actions considered");
    checks++;
   }
-  System.out.println("14 move preference fixtures, 4 objective-sequence checks and "+checks+" cross-state action ranking invariants passed");
+  System.out.println("14 move preference fixtures, 5 objective-sequence checks and "+checks+" cross-state action ranking invariants passed");
  }
 }
