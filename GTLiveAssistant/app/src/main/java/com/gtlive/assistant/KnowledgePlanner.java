@@ -118,6 +118,7 @@ public final class KnowledgePlanner {
    return out("Check completion","Flu temperature objective met");
   }
   if(n==0&&rapid)return pick(a,"Stitches","Interrupt: initial rapid bleeding");
+  if(n==0&&bleed&&c!=null&&(c.name().equals("Serious Head Injury")||c.name().equals("Serious Trauma")||c.name().equals("Massive Trauma"))&&a.contains("Stitches"))return out("Stitches","Interrupt: stop initial trauma bleeding before opening");
   if(c!=null&&c.name().equals("Broken Everything")&&ready&&!fixed)return pick(a,"Fix it","Visible optional objective button");
   if(c==null){
    // Stabilize the observed fever after a successful lab before selecting the next diagnostic test.
@@ -279,7 +280,12 @@ public final class KnowledgePlanner {
   eq(k.next(unknown+"99.2 Operation site: Unclean\nYou used antibiotics to reduce the patient's infection."+unknownTools+"\nAntibio...",false),"Ultrasound");
   k.reset();
   eq(k.next(unknown+"98.6 Operation site: Not sanitized"+unknownTools,false),"Ultrasound");
-  System.out.println(tests+" complete deterministic game-plan simulations and 31 observation assertions passed");
+  k.reset();
+  String head="Diagnosis: Serious Head Injury\nPulse: Steady Status: Awake\nTemp: 99.4 Operation site: Unsanitary\nIncisions: 0\nPatient is losing blood!\nPatient's fever is climbing.\nYou mopped up the operating site.";
+  eq(k.next(head+t,false),"Stitches");
+  k.reset();
+  eq(k.next("Diagnosis: Nose Job\nPulse: Strong Status: Awake\nTemp: 98.6 Operation site: Not sanitized\nIncisions: 0\nThe patient wants a nose job."+screen,false),"Anesthetic");
+  System.out.println(tests+" complete deterministic game-plan simulations and 33 observation assertions passed");
  }
  static void eq(String got,String... want){if(!Arrays.asList(want).contains(got))throw new AssertionError("Expected "+Arrays.toString(want)+" got "+got);}
 }
