@@ -27,8 +27,30 @@ public final class StableAdvice {
   int heat=(int)Math.floor(Double.parseDouble(temp)/2);
   return pulse+"|"+status+"|"+inc+"|"+site+"|"+bones+"|"+green+"|"+ready+"|"+heat+"|"+last+"|"+Engine.rapid(t)+"|"+Engine.fast(t)+"|"+Engine.blind(t)+"|"+String.valueOf(GameKnowledge.identify(t)==null?"unknown":GameKnowledge.identify(t).name());
  }
- public String nextAuto(String raw,boolean green){raw=ReasoningSupervisor.recoverStatus(raw,"");String candidate=brain.next(raw,green);ReasoningSupervisor.Decision d=ReasoningSupervisor.review(raw,candidate,brain.reason());lastEvaluation=MoveEvaluator.evaluate(raw,d.action(),d.reason(),brain.context());autoReason=lastEvaluation.explanation();return lastEvaluation.action();}
+ public String nextAuto(String raw,boolean green){
+  raw=ReasoningSupervisor.recoverStatus(raw,"");
+  KnowledgePlanner.Context prior=brain.context();
+  String observed=brain.next(raw,green,true);
+  if(observed.equals("Case ended")){reset();return observed;}
+  HybridSolver.Choice choice=HybridSolver.recommend(raw,prior,brain.context(),green);
+  if(choice!=null){lastEvaluation=null;autoReason=choice.explanation();return choice.action();}
+  String candidate=brain.next(raw,green);
+  ReasoningSupervisor.Decision d=ReasoningSupervisor.review(raw,candidate,brain.reason());
+  lastEvaluation=MoveEvaluator.evaluate(raw,d.action(),d.reason(),brain.context());
+  autoReason="Legacy fallback: "+lastEvaluation.explanation();
+  String action=lastEvaluation.action(),t=Engine.flat(raw);
+  if(action.equals("Stitches")&&Engine.num(Engine.inc(t))>0){
+   String sh=Engine.get(t,"(\\d+)\\s+shattered");
+   int remaining=sh.isEmpty()?Math.max(prior.shattered(),brain.context().shattered()):Engine.num(sh);
+   if(remaining>0&&Engine.num(Engine.inc(t))<=(t.contains("tough skin")?2:1)){
+    autoReason="Missing verified state; preserve required bone access";
+    return "Reading bones";
+   }
+  }
+  return action;
+ }
  public String next(String raw,boolean green,long now){
+  if(Engine.nativeTitle(Engine.flat(raw)))return nextAuto(raw,green);
   autoReason="";raw=ReasoningSupervisor.recoverStatus(raw,"");
   String sig=signature(raw,green);
   Set<String>a=Engine.available(raw);
