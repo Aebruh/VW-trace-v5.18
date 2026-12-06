@@ -65,7 +65,8 @@ public final class KnowledgePlanner {
   return List.of();
  }
  static int count(String t,String regex){String v=Engine.get(t,regex);return v.isEmpty()?-1:Integer.parseInt(v);}
- public String next(String raw,boolean green){
+ public String next(String raw,boolean green){return next(raw,green,false);}
+ public String next(String raw,boolean green,boolean observeOnly){
   raw=Engine.nativeEvidence(FieldRepair.normalize(raw));String t=Engine.flat(raw);Set<String>a=Engine.available(raw);
   boolean end=t.contains("surgery failed")||t.contains("surgery successful")||t.contains("surgery complete");
   if(end){reset();return out("Case ended","Result detected");}
@@ -112,6 +113,7 @@ public final class KnowledgePlanner {
   if(tough&&n<2&&!ready)unlocked=false;
   if(a.contains("Antibiotics")||t.contains("performed lab work")||t.contains("already did lab work"))lab=true;
   if(lab)a.remove("Lab Kit");
+  if(observeOnly)return out("Observed","State memory updated");
   if(Engine.visibilityBlocked(t,a)||a.size()==1&&a.contains("Sponge"))return pick(a,"Sponge","Interrupt: visibility blocks game actions");
   if(st.equals("heart stopped"))return pick(a,"Defibrillator","Interrupt: heart stopped");
   if(pulse.equals("extremely weak"))return pick(a,"Transfusion","Interrupt: critical pulse");
