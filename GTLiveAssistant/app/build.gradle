@@ -3,4 +3,4 @@ android { namespace 'com.gtlive.assistant'; compileSdk 35
  defaultConfig { applicationId 'com.gtlive.assistant.rl'; minSdk 34; targetSdk 35; versionCode 5; versionName '5.0-rl-test' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
-dependencies { implementation 'com.google.mlkit:text-recognition:16.0.1' }
+dependencies { implementation 'com.google.mlkit:text-recognition:16.0.1'; implementation 'com.google.mediapipe:tasks-genai:0.10.35' }
