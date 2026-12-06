@@ -1,7 +1,7 @@
-name: GT Live Assistant V18 Supervisor APK
+name: GT Live Assistant V19 Evaluator APK
 on:
   push:
-    branches: [gt-live-assistant-v18]
+    branches: [gt-live-assistant-v19]
     paths: ['GTLiveAssistant/**', '.github/workflows/gt-live-assistant-build.yml']
   workflow_dispatch:
 permissions:
@@ -26,7 +26,7 @@ jobs:
         working-directory: GTLiveAssistant
         run: |
           mkdir -p /tmp/gt-engine-test
-          javac -d /tmp/gt-engine-test app/src/main/java/com/gtlive/assistant/Engine.java app/src/main/java/com/gtlive/assistant/StableAdvice.java app/src/main/java/com/gtlive/assistant/TrainedPolicy.java app/src/main/java/com/gtlive/assistant/PanelLocator.java app/src/main/java/com/gtlive/assistant/ReasoningBrain.java app/src/main/java/com/gtlive/assistant/GameKnowledge.java app/src/main/java/com/gtlive/assistant/KnowledgePlanner.java app/src/main/java/com/gtlive/assistant/FieldRepair.java app/src/main/java/com/gtlive/assistant/TileGeometry.java app/src/main/java/com/gtlive/assistant/AutoGate.java app/src/main/java/com/gtlive/assistant/IconMatcher.java app/src/main/java/com/gtlive/assistant/ReasoningSupervisor.java
+          javac -d /tmp/gt-engine-test app/src/main/java/com/gtlive/assistant/Engine.java app/src/main/java/com/gtlive/assistant/StableAdvice.java app/src/main/java/com/gtlive/assistant/TrainedPolicy.java app/src/main/java/com/gtlive/assistant/PanelLocator.java app/src/main/java/com/gtlive/assistant/ReasoningBrain.java app/src/main/java/com/gtlive/assistant/GameKnowledge.java app/src/main/java/com/gtlive/assistant/KnowledgePlanner.java app/src/main/java/com/gtlive/assistant/FieldRepair.java app/src/main/java/com/gtlive/assistant/TileGeometry.java app/src/main/java/com/gtlive/assistant/AutoGate.java app/src/main/java/com/gtlive/assistant/IconMatcher.java app/src/main/java/com/gtlive/assistant/ReasoningSupervisor.java app/src/main/java/com/gtlive/assistant/MoveEvaluator.java
           java -cp /tmp/gt-engine-test com.gtlive.assistant.Engine
           java -cp /tmp/gt-engine-test com.gtlive.assistant.TrainedPolicy
           java -cp /tmp/gt-engine-test com.gtlive.assistant.PanelLocator
@@ -39,10 +39,11 @@ jobs:
           java -cp /tmp/gt-engine-test com.gtlive.assistant.AutoGate
           java -cp /tmp/gt-engine-test com.gtlive.assistant.IconMatcher
           java -cp /tmp/gt-engine-test com.gtlive.assistant.ReasoningSupervisor
+          java -Xmx768m -cp /tmp/gt-engine-test com.gtlive.assistant.MoveEvaluator
       - run: gradle --no-daemon assembleDebug
         working-directory: GTLiveAssistant
       - uses: actions/upload-artifact@v4
         with:
-          name: GTLiveAssistant-V18-Supervisor-APK
+          name: GTLiveAssistant-V19-Evaluator-APK
           path: GTLiveAssistant/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
