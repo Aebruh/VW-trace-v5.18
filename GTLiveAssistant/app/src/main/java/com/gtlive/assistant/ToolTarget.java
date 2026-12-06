@@ -32,11 +32,32 @@ public final class ToolTarget {
    }
    if(tool.equals(exact(l.getText()))&&hits.stream().noneMatch(h->Rect.intersects(h,r)))hits.add(new Rect(r));
   }
-  if(hits.size()!=1)return null;
+  if(hits.size()!=1)return visual(image,tool,top,bottom);
   Rect label=hits.get(0);
 
   int w=image.getWidth(),h=image.getHeight();int[] pixels=new int[w*h];image.getPixels(pixels,0,w,0,0,w,h);
   TileGeometry.Box box=TileGeometry.locate((x,y)->pixels[y*w+x],w,h,new TileGeometry.Box(label.left,label.top,label.right,label.bottom),top);
-  return box==null?null:new PointF(box.cx(),box.cy());
+  return box==null?visual(image,tool,top,bottom):new PointF(box.cx(),box.cy());
+ }
+
+ static PointF visual(Bitmap image,String tool,int top,int bottom){
+  if(!IconMatcher.TEMPLATES.containsKey(tool))return null;
+  int w=Math.min(709,image.getWidth()),h=Math.max(1,image.getHeight()*w/image.getWidth());
+  Bitmap scaled=w==image.getWidth()?image:Bitmap.createScaledBitmap(image,w,h,true);
+  try{
+   int[] pix=new int[w*h];scaled.getPixels(pix,0,w,0,0,w,h);
+   IconMatcher.Match m=IconMatcher.locate(pix,w,h,top*h/image.getHeight(),bottom*h/image.getHeight(),tool);
+   return m==null?null:new PointF(m.x()*image.getWidth()/(float)w,m.y()*image.getHeight()/(float)h);
+  }finally{if(scaled!=image)scaled.recycle();}
+ }
+ static PointF artwork(Text text,Bitmap image,String tool){
+  int top=-1,bottom=image.getHeight();boolean quit=false,stats=false;
+  for(Text.TextBlock b:text.getTextBlocks())for(Text.Line l:b.getLines()){
+   Rect r=l.getBoundingBox();if(r==null)continue;String t=Engine.flat(l.getText());
+   if(t.contains("incisions")||t.contains("bones:"))top=Math.max(top,r.bottom);
+   if(t.contains("pulse")||t.contains("status"))stats=true;
+   if(t.contains("give up")){bottom=Math.min(bottom,r.top);quit=true;}
+  }
+  return top>=0&&quit&&stats&&bottom>top?visual(image,tool,top,bottom):null;
  }
 }
