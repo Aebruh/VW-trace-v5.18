@@ -38,12 +38,12 @@ public final class LayoutReader {
    if(s.contains("give up")){end=i;break;}
   }
   if(start<0)return FieldRepair.normalize(result.getText());
-  if(end<0)end=lines.size()-1;
+  if(end<0)end=visual.size()-1;
   StringBuilder b=new StringBuilder();
-  for(int i=Math.max(0,start-6);i<=end;i++)b.append(expand(lines.get(i).getText())).append('\n');
+  for(int i=Math.max(0,start-6);i<=end;i++)b.append(expand(visual.get(i))).append('\n');
   // Preserve labels separately even if the OCR grouped a row differently.
   for(int i=start;i<=end;i++){
-   String s=expand(lines.get(i).getText());
+   String s=expand(visual.get(i));
    String rest=s;
    Set<String> labels=new LinkedHashSet<>();
    for(String tool:Engine.TOOLS){String p=Engine.label(tool);if(java.util.regex.Pattern.compile(p,java.util.regex.Pattern.CASE_INSENSITIVE).matcher(s).find()){labels.add(tool);rest=rest.replaceAll("(?i)"+p," ");}}
