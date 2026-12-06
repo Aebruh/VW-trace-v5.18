@@ -1,0 +1,37 @@
+name: Diagnostic recorder APK
+on:
+  push:
+    branches: [gt-live-assistant-v36-recorder]
+    paths: ['GTLiveAssistant/**', '.github/workflows/gt-flight-recorder.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and check recorder
+        working-directory: GTLiveAssistant/app/src/main/java/com/gtlive/assistant
+        run: |
+          mkdir -p /tmp/gt-engine-test
+          javac -d /tmp/gt-engine-test Engine.java StableAdvice.java TrainedPolicy.java PanelLocator.java ReasoningBrain.java GameKnowledge.java KnowledgePlanner.java FieldRepair.java TileGeometry.java AutoGate.java IconMatcher.java ReasoningSupervisor.java MoveEvaluator.java SurgeryTablebase.java HybridSolver.java ReachableTablebase.java SurvivalSearch.java TrainingSimulator.java PolicyBook.java TacticalPlanner.java ObservationJournal.java MechanicsAudit.java RobustTrainer.java GeneralizedTrainer.java DeepRecoveryTrainer.java ReliablePolicy.java FlightRecorder.java
+          java -cp /tmp/gt-engine-test com.gtlive.assistant.ObservationJournal
+          java -cp /tmp/gt-engine-test com.gtlive.assistant.FlightRecorder
+          java -cp /tmp/gt-engine-test com.gtlive.assistant.AutoGate
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Assemble debug APK
+        working-directory: GTLiveAssistant
+        run: gradle --no-daemon :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GT-Diagnostic-Recorder-APK
+          path: GTLiveAssistant/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
