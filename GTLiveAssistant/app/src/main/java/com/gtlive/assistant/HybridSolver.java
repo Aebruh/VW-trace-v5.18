@@ -5,13 +5,15 @@ import java.util.*;
  * engineered server values. The tablebase handles structural costs exactly;
  * current observations always replace projections after an action. */
 public final class HybridSolver {
- public static final SurgeryTablebase TABLE=new SurgeryTablebase();
+ public static final ReachableTablebase TABLE=new ReachableTablebase();
  static final Set<String> STRUCT=Set.of("Scalpel","Stitches","Pins","Splint","Fix it","Anesthetic");
  public record Patient(int n,int b,int s,int phase,int sleep,int heat,int blood,int bleed,int sight,int dirty,boolean lab,int heart,boolean dead){
   SurgeryTablebase.State structural(){return new SurgeryTablebase.State(n,b,s,phase,sleep>2);}
   boolean won(){return !dead&&heart==0&&n==0&&b==0&&s==0&&phase==2&&bleed==0&&heat<=1004;}
  }
- public record Rules(SurgeryTablebase.Profile profile,boolean hyper,boolean fast,boolean resistant,double fail){}
+ public record Rules(SurgeryTablebase.Profile profile,boolean hyper,boolean fast,boolean resistant,double fail,GameKnowledge.Case diagnosis,boolean hemophiliac,boolean filthy,boolean vicious){
+  public Rules(SurgeryTablebase.Profile p,boolean h,boolean f,boolean r,double fail){this(p,h,f,r,fail,null,false,false,false);}
+ }
  record Option(String name,double value){}
  public record Choice(String action,double cost,String explanation){}
  static int clamp(int v,int lo,int hi){return Math.max(lo,Math.min(hi,v));}
@@ -22,8 +24,9 @@ public final class HybridSolver {
   if(x.heart>0){a.add("Defibrillator");if(x.sight==1&&x.heart>=2)a.add("Sponge");return a;}
   if(x.n>0&&x.sleep<=2){a.add("Anesthetic");return a;}
   if(x.blood<=18){a.add("Transfusion");return a;}
+  if(x.bleed>=2&&x.n>=r.profile.gate()&&x.sleep>2&&x.blood<80){a.add("Clamp");if(x.sight>0)a.add("Sponge");if(x.blood<60)a.add("Transfusion");for(var e:SurgeryTablebase.edges(r.profile,x.structural()))if(e.action().equals("Stitches"))a.add("Stitches");return a;}
   if(x.heat>=1050){a.add(x.lab?"Antibiotics":"Lab Kit");return a;}
-  for(var e:SurgeryTablebase.edges(r.profile,x.structural()))if(TABLE.value(r.profile,e.next())<SurgeryTablebase.INF)a.add(e.action());
+  for(var e:SurgeryTablebase.edges(r.profile,x.structural()))if(TABLE.value(r.diagnosis,r.profile,e.next())<SurgeryTablebase.INF)a.add(e.action());
   if(x.bleed>0&&x.n==0)a.add("Stitches");
   if(x.bleed>0&&x.n>=r.profile.gate())a.add("Clamp");
   if(x.sight>0)a.add("Sponge");
@@ -41,7 +44,7 @@ public final class HybridSolver {
   boolean lab=x.lab,dead=x.dead;
   if(dead||x.won())return x;
   boolean success=outcome==0;
-  if(success||a.equals("Scalpel")&&outcome==2){
+  if(success||a.equals("Scalpel")&&outcome!=0){
    switch(a){
     case "Scalpel" -> {if(sleep<=0)dead=true;else{n++;bleed=Math.min(3,bleed+1);if(p==0&&n>=r.profile.required())p=r.profile.button()?1:2;}}
     case "Stitches" -> {if(n>0)n--;bleed=n==0?0:Math.max(0,bleed-2);}
@@ -58,29 +61,42 @@ public final class HybridSolver {
     case "Defibrillator" -> {heart=0;}
    }
   }
-  if(outcome==2){
+  if(outcome!=0){
    switch(a){
-    case "Scalpel","Pins","Splint" -> {bleed=Math.min(3,bleed+1);sight=Math.min(2,sight+1);}
+    case "Scalpel","Pins" -> {bleed=Math.min(3,bleed+1);sight=Math.min(2,sight+1);if(a.equals("Pins")&&r.diagnosis!=null&&r.diagnosis.name().equals("Ecto-Bones")&&(r.vicious||outcome==2))s++;}
+    case "Splint" -> bleed=Math.min(3,bleed+1);
     case "Antibiotics" -> heat+=8;
-    case "Transfusion","Anesthetic" -> sight=Math.min(2,sight+1);
+    case "Anesthetic" -> sight=Math.min(2,sight+1);
+    case "Transfusion" -> {sight=Math.min(2,sight+1);dirty=Math.min(3,dirty+1);}
    }
   }
   // Surrogate per-turn deterioration; no measured server probabilities.
   if(!a.equals("Anesthetic"))sleep=Math.max(0,sleep-1);
   if(n>0&&sleep==0){bleed=3;sight=2;}
-  blood-=bleed*(n>0?4:2);
+  blood-=bleed*(n>0?4:2)*(r.hemophiliac?2:1);
+  if(r.filthy&&bleed>0)dirty=Math.min(3,dirty+1);
   if((n>0||bleed>0)&&dirty>=2)heat+=r.fast?7:3;
   if(r.fast&&heat>986)heat+=3;
   if(n>=3&&!a.equals("Sponge")&&(outcome==2||bleed>=2&&outcome==1))sight=Math.min(2,sight+1);
   if(heart>0)heart--;
   if(x.heart>0&&heart==0&&!(a.equals("Defibrillator")&&success))dead=true;
+  // Qualitative special events from the community guide. Their frequency
+  // is unknown; outcome 2 is an explicit stress scenario, not a calibrated rate.
+  if(outcome==2&&r.diagnosis!=null){switch(r.diagnosis.name()){
+   case "Broken Heart" -> {if(heart==0&&!a.equals("Defibrillator"))heart=2;}
+   case "Fatty-Liver" -> {if(sleep>0&&heart==0&&!a.equals("Defibrillator"))heart=2;}
+   case "Brainworms" -> {if(p==2&&n>0)p=1;}
+   case "Moldy Guts" -> sight=2;
+   case "Lupus" -> {n++;bleed=Math.min(3,bleed+1);}
+   case "Chaos Infection" -> {heat+=10;sleep=0;}
+  }}
   if(blood<=0||heat>=1100||n>12||b>24||s>16)dead=true;
   return new Patient(n,b,s,p,sleep,heat,clamp(blood,0,100),bleed,sight,dirty,lab,heart,dead);
  }
  static double terminal(Patient x,Rules r){
   if(x.dead)return 100000;
   if(x.won())return 0;
-  int value=TABLE.value(r.profile,x.structural());
+  int value=TABLE.value(r.diagnosis,r.profile,x.structural());
   if(value>=SurgeryTablebase.INF)return 25000;
   double heat=Math.max(0,x.heat-1004)/10.0;
   return value+ 1.6*Math.max(0,80-x.blood)+.18*Math.pow(Math.max(0,45-x.blood),2)
@@ -89,8 +105,8 @@ public final class HybridSolver {
  }
  static double cost(Patient x,Rules r,String a,int depth,Map<Memo,Double> memo){
   double f=r.fail; // sensitivity increases under poor visibility, not exact game rate
-  if(x.sight==1)f=Math.min(.85,f*3.0);
-  if(a.equals("Fix it"))f*=.7;
+  if(x.sight==1)f=Math.min(.95,f*5.0);
+  // No tool-specific lower failure rate for Fix it is documented.
   double score=100+8*x.n+15*x.bleed;
   double[] prob={1-f,f*.8,f*.2};
   for(int i=0;i<3;i++)if(prob[i]>0){
@@ -154,7 +170,7 @@ public final class HybridSolver {
   // indicate extra access or OCR loss. Explore an additional bounded depth
   // only while the native panel is complete, there is no green incision,
   // and the actual scalpel is available. Do not presume an unlocked repair.
-  int required=tough?Math.max(2,depth+1):depth;
+  int required=tough?Math.max(2,depth):depth;
   if(phase==0&&n>=required&&button){
    if(nativeGame&&Engine.nativeComplete(raw)&&!green&&a.contains("Scalpel")&&n<Math.min(6,required+1)&&depth<5)depth++;
    else {
@@ -176,8 +192,8 @@ public final class HybridSolver {
   if(heat<900||heat>1120)return null;
   Patient x=new Patient(n,b,s,phase,sleep,heat,blood,bleed,sight,dirty,ctx.lab()||a.contains("Antibiotics"),0,false);
   String rate=Engine.get(t,"skill\\s*fail\\s*\\(?\\s*(\\d+(?:\\.\\d+)?)\\s*%");
-  double fail=rate.isEmpty()?.12:Math.max(.02,Math.min(.65,Double.parseDouble(rate)/100.0/(sight==1?3:1)));
-  Rules r=new Rules(new SurgeryTablebase.Profile(depth,tough,button),hyper,Engine.fast(t),t.contains("antibiotic-resistant")||t.contains("antibiotic resistance"),fail);
+  double fail=t.contains("train-e")?0:rate.isEmpty()?.12:Math.max(.02,Math.min(.95,Double.parseDouble(rate)/100.0/(sight==1?5:1)));
+  Rules r=new Rules(new SurgeryTablebase.Profile(depth,tough,button),hyper,Engine.fast(t),t.contains("antibiotic-resistant")||t.contains("antibiotic resistance"),fail,c,t.contains("hemophiliac"),t.contains("absolutely filthy"),t.contains("vicious"));
   Choice choice=solve(x,r,a);
   if(choice!=null)return choice;
   if(x.won())return new Choice("Check completion",0,"All observed objectives satisfied");
@@ -205,9 +221,9 @@ public final class HybridSolver {
   Choice recovery=solve(scar,tumor,Set.of("Clamp","Scalpel","Sponge","Transfusion"));
   if(recovery==null||recovery.action.equals("Scalpel"))throw new AssertionError("deep cut risk recovery "+recovery);
   System.out.println("Three screenshot/complication regressions passed");
-  var arrestState=new Patient(4,0,0,0,5,986,60,2,0,0,false,3,false);
+  var arrestState=new Patient(4,0,0,0,5,986,60,2,0,0,false,2,false);
   Patient failedShock=step(arrestState,tumor,"Defibrillator",1);
-  if(failedShock.dead||failedShock.heart!=2||!solve(failedShock,tumor,null).action.equals("Defibrillator"))throw new AssertionError("failed shock transition");
+  if(failedShock.dead||failedShock.heart!=1||!solve(failedShock,tumor,null).action.equals("Defibrillator"))throw new AssertionError("failed shock transition");
   int trials=0,wins=0,timeout=0,dead=0,turns=0;
   Random rng=new Random(2401);
   // Seeded benchmark of the surrogate model, not a live game test. Include
@@ -215,7 +231,7 @@ public final class HybridSolver {
   for(GameKnowledge.Case c:GameKnowledge.CASES)for(double f:new double[]{0,.08,.20})for(int j=0;j<40;j++){
    boolean tough=j%4==0,button=c.fix(),depthOnly=c.name().equals("Nose Job")||c.name().equals("Broken Everything");
    int phase=button?(c.depth()==0&&!tough?1:0):depthOnly?0:2;
-   Rules r=new Rules(new SurgeryTablebase.Profile(c.depth(),tough,button),j%9==0,c.clues().contains("fast fever"),j%11==0,f);
+   Rules r=new Rules(new SurgeryTablebase.Profile(c.depth(),tough,button),j%9==0,c.clues().contains("fast fever"),j%11==0,f,c,j%13==0,j%17==0,j%19==0);
    int b=Math.max(0,c.broken()),s=Math.max(0,c.shattered());
    if(c.broken()<0)b=j%4;if(c.shattered()<0)s=j%3;
    int initialBlood=c.clues().contains("weak pulse")?40:c.clues().contains("steady pulse")?70:95;
@@ -223,7 +239,7 @@ public final class HybridSolver {
    Patient y=new Patient(0,b,s,phase,0,c.flu()?1040:990,initialBlood,initialBleed,c.clues().contains("poor sight")?1:0,c.clues().contains("dirty")?2:0,false,0,false);
    int k=0;for(;k<100&&!y.dead&&!y.won();k++){
     Choice z=solve(y,r,null);if(z==null)break;
-    double draw=rng.nextDouble(),fail=Math.min(.85,f*(y.sight==1?3.0:1));
+    double draw=rng.nextDouble(),fail=Math.min(.95,f*(y.sight==1?5.0:1));
     y=step(y,r,z.action,draw>=fail?0:draw<fail*.2?2:1);
    }
    trials++;turns+=k;if(y.won())wins++;else if(y.dead)dead++;else timeout++;
