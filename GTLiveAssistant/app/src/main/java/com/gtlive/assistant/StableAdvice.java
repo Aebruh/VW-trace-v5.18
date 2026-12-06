@@ -22,15 +22,15 @@ public final class StableAdvice {
   String last=Engine.get(t,"((?:you(?:'ve| have)?\\s+(?:made|mopped|stitched|splinted|scanned|sanitized|cleaned|used|fixed|pinned|gave|applied|failed)|the patient falls into))");
   boolean ready=Engine.available(raw).contains("Fix it");
   int heat=(int)Math.floor(Double.parseDouble(temp)/2);
-  return pulse+"|"+status+"|"+inc+"|"+site+"|"+bones+"|"+green+"|"+ready+"|"+heat+"|"+last;
+  return pulse+"|"+status+"|"+inc+"|"+site+"|"+bones+"|"+green+"|"+ready+"|"+heat+"|"+last+"|"+Engine.rapid(t)+"|"+Engine.fast(t)+"|"+Engine.blind(t)+"|"+TrainedPolicy.identify(t);
  }
  public String next(String raw,boolean green,long now){
   String sig=signature(raw,green);
   Set<String>a=Engine.available(raw);
   String candidate=brain.next(raw,green);
-  if(a.contains(candidate)&&Engine.urgent(raw,candidate)){shown=candidate;pending="";votes=0;state=sig;return shown;}
+  if(a.contains(candidate)&&(Engine.urgent(raw,candidate)||brain.reason().startsWith("Interrupt:")||brain.reason().equals("Confirmed flu objective")||brain.reason().equals("Rapid fever clue before other diagnostic moves"))){shown=candidate;pending="";votes=0;state=sig;return shown;}
   if(candidate.equals("Case ended")){reset();return candidate;}
-  if(sig.isEmpty()){shown="";state="";pending="";votes=0;return "Reading stats";}
+  if(sig.isEmpty()){shown="";state="";pending="";votes=0;return a.contains(candidate)?"Reading stats":candidate;}
   if(!a.contains(candidate)){shown="";pending="";votes=0;state=sig;return candidate;}
   boolean changed=!sig.equals(state);
   if(changed){shown="";state=sig;pending="";votes=0;}
