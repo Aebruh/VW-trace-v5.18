@@ -1,0 +1,1 @@
+<resources><string name="auto_tap_description">Optional surgery game auto mode. Reads the active window identity and taps only verified surgery tools when you turn on the floating Auto button. Stops when the session changes.</string></resources>
