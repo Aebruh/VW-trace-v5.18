@@ -28,6 +28,9 @@ public final class HybridSolver {
   if(x.heat>=1050){a.add(x.lab?"Antibiotics":"Lab Kit");return a;}
   for(var e:SurgeryTablebase.edges(r.profile,x.structural()))if(TABLE.value(r.diagnosis,r.profile,e.next())<SurgeryTablebase.INF)a.add(e.action());
   if(x.bleed>0&&x.n==0)a.add("Stitches");
+  // The game permits a single incision and closure to eliminate existing
+  // blood loss; consider this bridge in the risk model when appropriate.
+  if(x.bleed>=2&&x.n==0&&x.phase==0&&x.sleep>2&&r.profile.required()>0)a.add("Scalpel");
   if(x.bleed>0&&x.n>=r.profile.gate())a.add("Clamp");
   if(x.sight>0)a.add("Sponge");
   if(x.blood<90)a.add("Transfusion");
@@ -105,9 +108,10 @@ public final class HybridSolver {
  }
  static double cost(Patient x,Rules r,String a,int depth,Map<Memo,Double> memo){
   double f=r.fail; // sensitivity increases under poor visibility, not exact game rate
-  if(x.sight==1)f=Math.min(.95,f*5.0);
+  if(x.sight==1)f=Math.min(.95,f*5.0); // conservative documented upper bound
   // No tool-specific lower failure rate for Fix it is documented.
   double score=100+8*x.n+15*x.bleed;
+  // Failure effects are tool-specific; complication split is a sensitivity assumption.
   double[] prob={1-f,f*.8,f*.2};
   for(int i=0;i<3;i++)if(prob[i]>0){
    Patient z=step(x,r,a,i);
@@ -235,7 +239,7 @@ public final class HybridSolver {
    int b=Math.max(0,c.broken()),s=Math.max(0,c.shattered());
    if(c.broken()<0)b=j%4;if(c.shattered()<0)s=j%3;
    int initialBlood=c.clues().contains("weak pulse")?40:c.clues().contains("steady pulse")?70:95;
-   int initialBleed=c.clues().contains("rapid bleeding")?3:c.clues().contains("bleeding")?1:0;
+   int initialBleed=c.clues().contains("rapid bleeding")?3:c.clues().contains("slow bleeding")?1:c.clues().contains("bleeding")?2:0;
    Patient y=new Patient(0,b,s,phase,0,c.flu()?1040:990,initialBlood,initialBleed,c.clues().contains("poor sight")?1:0,c.clues().contains("dirty")?2:0,false,0,false);
    int k=0;for(;k<100&&!y.dead&&!y.won();k++){
     Choice z=solve(y,r,null);if(z==null)break;
