@@ -1,7 +1,7 @@
-name: GT Live Assistant V19 Evaluator APK
+name: GT Live Assistant V20 Game State Recovery APK
 on:
   push:
-    branches: [gt-live-assistant-v19]
+    branches: [gt-live-assistant-v20]
     paths: ['GTLiveAssistant/**', '.github/workflows/gt-live-assistant-build.yml']
   workflow_dispatch:
 permissions:
@@ -44,6 +44,6 @@ jobs:
         working-directory: GTLiveAssistant
       - uses: actions/upload-artifact@v4
         with:
-          name: GTLiveAssistant-V19-Evaluator-APK
+          name: GTLiveAssistant-V20-GameStateRecovery-APK
           path: GTLiveAssistant/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
