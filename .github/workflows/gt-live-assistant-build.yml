@@ -1,7 +1,7 @@
-name: GT Live Assistant V28 Growpedia Vision APK
+name: GT Live Assistant V29 Native Training Lab APK
 on:
   push:
-    branches: [gt-live-assistant-v28]
+    branches: [gt-live-assistant-v29]
     paths: ['GTLiveAssistant/**', '.github/workflows/gt-live-assistant-build.yml']
   workflow_dispatch:
 permissions:
@@ -9,7 +9,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -26,7 +26,7 @@ jobs:
         working-directory: GTLiveAssistant
         run: |
           mkdir -p /tmp/gt-engine-test
-          javac -d /tmp/gt-engine-test app/src/main/java/com/gtlive/assistant/Engine.java app/src/main/java/com/gtlive/assistant/StableAdvice.java app/src/main/java/com/gtlive/assistant/TrainedPolicy.java app/src/main/java/com/gtlive/assistant/PanelLocator.java app/src/main/java/com/gtlive/assistant/ReasoningBrain.java app/src/main/java/com/gtlive/assistant/GameKnowledge.java app/src/main/java/com/gtlive/assistant/KnowledgePlanner.java app/src/main/java/com/gtlive/assistant/FieldRepair.java app/src/main/java/com/gtlive/assistant/TileGeometry.java app/src/main/java/com/gtlive/assistant/AutoGate.java app/src/main/java/com/gtlive/assistant/IconMatcher.java app/src/main/java/com/gtlive/assistant/ReasoningSupervisor.java app/src/main/java/com/gtlive/assistant/MoveEvaluator.java app/src/main/java/com/gtlive/assistant/SurgeryTablebase.java app/src/main/java/com/gtlive/assistant/HybridSolver.java app/src/main/java/com/gtlive/assistant/ReachableTablebase.java app/src/main/java/com/gtlive/assistant/SurvivalSearch.java
+          javac -d /tmp/gt-engine-test app/src/main/java/com/gtlive/assistant/Engine.java app/src/main/java/com/gtlive/assistant/StableAdvice.java app/src/main/java/com/gtlive/assistant/TrainedPolicy.java app/src/main/java/com/gtlive/assistant/PanelLocator.java app/src/main/java/com/gtlive/assistant/ReasoningBrain.java app/src/main/java/com/gtlive/assistant/GameKnowledge.java app/src/main/java/com/gtlive/assistant/KnowledgePlanner.java app/src/main/java/com/gtlive/assistant/FieldRepair.java app/src/main/java/com/gtlive/assistant/TileGeometry.java app/src/main/java/com/gtlive/assistant/AutoGate.java app/src/main/java/com/gtlive/assistant/IconMatcher.java app/src/main/java/com/gtlive/assistant/ReasoningSupervisor.java app/src/main/java/com/gtlive/assistant/MoveEvaluator.java app/src/main/java/com/gtlive/assistant/SurgeryTablebase.java app/src/main/java/com/gtlive/assistant/HybridSolver.java app/src/main/java/com/gtlive/assistant/ReachableTablebase.java app/src/main/java/com/gtlive/assistant/SurvivalSearch.java app/src/main/java/com/gtlive/assistant/TrainingSimulator.java app/src/main/java/com/gtlive/assistant/PolicyBook.java
           java -cp /tmp/gt-engine-test com.gtlive.assistant.Engine
           java -cp /tmp/gt-engine-test com.gtlive.assistant.TrainedPolicy
           java -cp /tmp/gt-engine-test com.gtlive.assistant.PanelLocator
@@ -47,10 +47,13 @@ jobs:
           java -Xmx768m -cp /tmp/gt-engine-test com.gtlive.assistant.ReachableTablebase app/src/main/assets/surgery-v26.tb
           java -Xmx768m -cp /tmp/gt-engine-test com.gtlive.assistant.HybridSolver
           java -Xmx768m -cp /tmp/gt-engine-test com.gtlive.assistant.SurvivalSearch
+      - name: Train randomized policy and validate held-out cases
+        working-directory: GTLiveAssistant
+        run: java -Xmx1024m -cp /tmp/gt-engine-test com.gtlive.assistant.PolicyBook app/src/main/assets/survival-v29.book 8352
       - run: gradle --no-daemon assembleDebug || gradle --no-daemon assembleDebug || gradle --no-daemon assembleDebug
         working-directory: GTLiveAssistant
       - uses: actions/upload-artifact@v4
         with:
-          name: GTLiveAssistant-V28-GrowpediaVision-APK
+          name: GTLiveAssistant-V29-NativeTrainingLab-APK
           path: GTLiveAssistant/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
