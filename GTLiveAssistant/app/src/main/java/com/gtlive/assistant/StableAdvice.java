@@ -41,4 +41,23 @@ public final class StableAdvice {
   // Never retain a conflicting action when the reasoner changes its decision.
   return "Confirming";
  }
+
+ public static void main(String[]args){
+  StableAdvice a=new StableAdvice();
+  String prefix="Diagnosis: Brain Tumor\nPulse: Strong Status: ";
+  String suffix="\nTemp: 98.84 Operation site: Unsanitary\nIncisions: 4\nStitches Anesthetic Sponge Scalpel Lab Kit";
+  String close=prefix+"Unconscious"+suffix+"\nYou fixed the brain tumor! Now close the patient up.";
+  check(a.next(close,true,1000),"Confirming");
+  check(a.next(close,true,1100),"Stitches");
+  String wake=prefix+"Coming to"+suffix+"\nYou stitched up an incision.";
+  check(a.next(wake,true,1150),"Anesthetic");
+  check(a.next(prefix+"Unconscious"+suffix+"\nThe patient falls into a deep sleep.",true,1250),"Confirming");
+  check(a.next(prefix+"Unconscious"+suffix+"\nThe patient falls into a deep sleep.",true,1350),"Stitches");
+  a.reset();
+  check(a.next("Diagnosis: Turtle Flu\nPulse: Strong Status: Awake\nIncisions: 0\nYou performed lab work on the patient.\nAntibio...\nSponge",false,2000),"Antibiotics");
+  a.reset();
+  check(a.next("The patient has not been diagnosed.\nPulse: Strong Status: Awake\nTemp: 100 Operation site: Unclean\nIncisions: 0\nPatient's fever is climbing rapidly!\nLab Kit Ultrasound Sponge",false,3000),"Lab Kit");
+  System.out.println("7 end-to-end text-to-overlay sequence assertions passed");
+ }
+ private static void check(String got,String want){if(!got.equals(want))throw new AssertionError("Expected "+want+" got "+got);}
 }
