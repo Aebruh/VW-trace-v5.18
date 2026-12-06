@@ -2,14 +2,15 @@ package com.gtlive.assistant;
 import android.app.*;import android.content.*;import android.content.pm.ServiceInfo;import android.graphics.*;import android.hardware.display.*;import android.media.*;import android.media.projection.*;import android.os.*;import android.view.*;import android.widget.*;import com.google.mlkit.vision.common.InputImage;import com.google.mlkit.vision.text.*;import com.google.mlkit.vision.text.latin.TextRecognizerOptions;import java.nio.ByteBuffer;import java.util.concurrent.atomic.AtomicBoolean;
 public class CaptureService extends Service {
  HandlerThread worker;Handler bg,main;MediaProjection projection;VirtualDisplay display;ImageReader reader;TextRecognizer recognizer;WindowManager wm;TextView overlay;int[] crop={0,0,100,100};AtomicBoolean busy=new AtomicBoolean();volatile boolean stopped;long lastStart;long previousHash;boolean hasHash;int width,height,dpi;volatile int generation;final StableAdvice stability=new StableAdvice();int[] panel=null;int misses=0;int recognitionRetries=0;long lastLocate=0;boolean autoLayout=true;boolean explain=false; volatile boolean cropRequested=false,editing=false; CropEditor editor; Bitmap preview;
+ TextView autoButton;volatile boolean autoEnabled=false;volatile int autoToken=0;AutoTapService.Session autoSession;final AutoGate gate=new AutoGate();long autoUnresolved=0;boolean gesturePending=false;
  @Override public IBinder onBind(Intent i){return null;}
  @Override public int onStartCommand(Intent i,int flags,int id){if(i==null||"stop".equals(i.getAction())){stopSelf();return START_NOT_STICKY;}if(projection!=null){if("crop".equals(i.getAction()))requestCrop();return START_NOT_STICKY;}
  try{main=new Handler(Looper.getMainLooper());NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("live","Live capture",NotificationManager.IMPORTANCE_LOW));PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,CaptureService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);PendingIntent edit=PendingIntent.getService(this,2,new Intent(this,CaptureService.class).setAction("crop"),PendingIntent.FLAG_IMMUTABLE);Notification note=new Notification.Builder(this,"live").setSmallIcon(android.R.drawable.ic_menu_view).setContentTitle("GT Live: screen capture active").addAction(new Notification.Action.Builder(null,"Stop",stop).build()).addAction(new Notification.Action.Builder(null,"Set crop",edit).build()).setOngoing(true).build();startForeground(1,note,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
- int[] requested=i.getIntArrayExtra("crop");if(requested!=null)crop=requested;autoLayout=i.getBooleanExtra("autoLayout",true);explain=i.getBooleanExtra("explain",false);wm=getSystemService(WindowManager.class);overlay=new TextView(this);overlay.setText("Reading game…");overlay.setTextSize(13);overlay.setSingleLine(true);overlay.setTextColor(Color.WHITE);overlay.setBackgroundColor(0xff14241d);overlay.setPadding(10,4,10,4);WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);lp.gravity=Gravity.TOP|Gravity.START;lp.y=12;lp.alpha=0.75f;wm.addView(overlay,lp);overlay.setOnClickListener(v->requestCrop());
- worker=new HandlerThread("GT OCR");worker.start();bg=new Handler(worker.getLooper());recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);android.util.DisplayMetrics dm=getResources().getDisplayMetrics();dpi=dm.densityDpi;Rect bounds=wm.getMaximumWindowMetrics().getBounds();width=bounds.width();height=bounds.height();loadCrop(width,height);projection=getSystemService(MediaProjectionManager.class).getMediaProjection(i.getIntExtra("code",0),i.getParcelableExtra("consent"));projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){stopSelf();}@Override public void onCapturedContentResize(int w,int h){bg.post(()->resize(w,h));}@Override public void onCapturedContentVisibilityChanged(boolean v){if(!v)publish("Shared game hidden");}},main);reader=newReader(width,height);display=projection.createVirtualDisplay("GT read only",width,height,dpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,bg);
+ int[] requested=i.getIntArrayExtra("crop");if(requested!=null)crop=requested;autoLayout=i.getBooleanExtra("autoLayout",true);explain=i.getBooleanExtra("explain",false);wm=getSystemService(WindowManager.class);overlay=new TextView(this);overlay.setText("Reading game…");overlay.setTextSize(13);overlay.setSingleLine(true);overlay.setTextColor(Color.WHITE);overlay.setBackgroundColor(0xff14241d);overlay.setPadding(10,4,10,4);WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);lp.gravity=Gravity.TOP|Gravity.START;lp.y=12;lp.alpha=0.75f;wm.addView(overlay,lp);overlay.setOnClickListener(v->requestCrop());createAutoButton();
+ worker=new HandlerThread("GT OCR");worker.start();bg=new Handler(worker.getLooper());recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);android.util.DisplayMetrics dm=getResources().getDisplayMetrics();dpi=dm.densityDpi;Rect bounds=wm.getMaximumWindowMetrics().getBounds();width=bounds.width();height=bounds.height();loadCrop(width,height);projection=getSystemService(MediaProjectionManager.class).getMediaProjection(i.getIntExtra("code",0),i.getParcelableExtra("consent"));projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){stopSelf();}@Override public void onCapturedContentResize(int w,int h){bg.post(()->resize(w,h));}@Override public void onCapturedContentVisibilityChanged(boolean v){if(!v){disableAuto("Shared game hidden");publish("Shared game hidden");}}},main);reader=newReader(width,height);display=projection.createVirtualDisplay("GT read only",width,height,dpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,bg);
  }catch(Exception e){publish("Capture failed: "+e.getClass().getSimpleName());stopSelf();}return START_NOT_STICKY;}
  ImageReader newReader(int w,int h){ImageReader r=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,2);r.setOnImageAvailableListener(this::onImage,bg);return r;}
- void resize(int w,int h){if(stopped||w<1||h<1||(w==width&&h==height)||display==null)return;generation++;hasHash=false;stability.reset();main.post(()->dismissCrop());loadCrop(w,h);panel=null;misses=0;recognitionRetries=0;lastLocate=0;ImageReader old=reader;reader=newReader(w,h);display.setSurface(null);display.resize(w,h,dpi);display.setSurface(reader.getSurface());old.close();width=w;height=h;}
+ void resize(int w,int h){if(stopped||w<1||h<1||(w==width&&h==height)||display==null)return;generation++;hasHash=false;stability.reset();main.post(()->{disableAuto("Screen resized");dismissCrop();});loadCrop(w,h);panel=null;misses=0;recognitionRetries=0;lastLocate=0;ImageReader old=reader;reader=newReader(w,h);display.setSurface(null);display.resize(w,h,dpi);display.setSurface(reader.getSurface());old.close();width=w;height=h;}
  void publish(String msg){if(main!=null)main.post(()->{if(!stopped&&overlay!=null)overlay.setText(msg);});}
  void onImage(ImageReader r){try(Image im=r.acquireLatestImage()){if(im==null||stopped||r!=reader||busy.get()||editing)return;long now=SystemClock.elapsedRealtime();if(now-lastStart<45)return;int w=im.getWidth(),h=im.getHeight();int x=w*crop[0]/100,y=h*crop[1]/100,cw=Math.max(1,w*crop[2]/100-x),ch=Math.max(1,h*crop[3]/100-y);Image.Plane p=im.getPlanes()[0];ByteBuffer b=p.getBuffer();int stride=p.getRowStride(),px=p.getPixelStride();
  if(cropRequested){cropRequested=false;editing=true;final int requestGen=generation;Bitmap snap=copyPreview(b,stride,px,w,h);int[] selected=panel!=null&&autoLayout?new int[]{panel[0]*100/w,panel[1]*100/h,(panel[2]*100+w-1)/w,(panel[3]*100+h-1)/h}:crop.clone();main.post(()->{if(stopped||requestGen!=generation){snap.recycle();editing=false;}else showCrop(snap,selected,w,h);});return;}
@@ -21,7 +22,7 @@ public class CaptureService extends Service {
  }
  long hash=0xcbf29ce484222325L;
  for(int yy=y;yy<y+ch;yy+=Math.max(1,ch/80))for(int xx=x;xx<x+cw;xx+=Math.max(1,cw/100)){int off=yy*stride+xx*px;if(off+2<b.limit()){hash=(hash^(b.get(off)&255))*0x100000001b3L;hash=(hash^(b.get(off+1)&255))*0x100000001b3L;hash=(hash^(b.get(off+2)&255))*0x100000001b3L;}}
- if(hasHash&&hash==previousHash&&now-lastStart<350&&!stability.needsConfirmation()&&recognitionRetries==0)return;if(!busy.compareAndSet(false,true))return;lastStart=now;previousHash=hash;hasHash=true;final int gen=generation;
+ if(hasHash&&hash==previousHash&&now-lastStart<350&&!stability.needsConfirmation()&&recognitionRetries==0)return;if(!busy.compareAndSet(false,true))return;lastStart=now;previousHash=hash;hasHash=true;final int gen=generation,token=autoToken;final int frameX=x,frameY=y,frameW=cw,frameH=ch,screenW=w,screenH=h;
  // Copy only the selected rectangle, scaled to a recognition-friendly width.
  int ow=Math.min(cw,1300),oh=Math.max(1,ch*ow/cw);
  Bitmap out=Bitmap.createBitmap(ow,oh,Bitmap.Config.ARGB_8888);
@@ -33,8 +34,75 @@ public class CaptureService extends Service {
  final int retry=recognitionRetries;
  final Bitmap source=retry>0&&ow<1100?Bitmap.createScaledBitmap(out,Math.min(1500,ow*2),Math.max(1,(int)((long)oh*Math.min(1500,ow*2)/ow)),true):out;
  final Bitmap input=retry%3==1?enhance(source,false):retry%3==2?enhance(source,true):source;
- recognizer.process(InputImage.fromBitmap(input,0)).addOnCompleteListener(command->bg.post(command),task->{try{if(!stopped&&gen==generation){String answer="OCR failed";if(task.isSuccessful()){Text result=task.getResult();String raw=LayoutReader.read(result);String flat=Engine.flat(raw);boolean valid=!Engine.pulse(flat).isEmpty()&&!Engine.status(flat).isEmpty()&&!Engine.inc(flat).isEmpty(); boolean urgentPartial=(flat.contains("incisions")||flat.contains("patient")||flat.contains("give up"))&&Engine.available(raw).size()>=2&&(Engine.pulse(flat).equals("extremely weak")||Engine.status(flat).equals("heart stopped"));boolean partialGame=Engine.available(raw).size()>=2&&(flat.contains("diagnosis:")||flat.contains("patient"))&&(flat.contains("incisions")||flat.contains("pulse")||flat.contains("status"));if(valid||urgentPartial||partialGame){misses=0;answer=stability.next(raw,greenIncision(result,source),SystemClock.elapsedRealtime());}else if(flat.contains("surgery failed")||flat.contains("surgery successful")||flat.contains("surgery complete")){stability.reset();misses=0;answer="Case ended";}else{misses++;if(misses>=12)stability.reset();else stability.resetDisplay();answer="Locating panel";}}boolean stalled=answer.startsWith("Reading")||answer.startsWith("Find ")||answer.equals("Locating panel")||answer.equals("OCR failed")||answer.equals("Check completion");recognitionRetries=stalled?Math.min(999,recognitionRetries+1):0;if(stalled&&recognitionRetries>=6)answer="Unresolved: "+answer;publish(answer+" · "+(SystemClock.elapsedRealtime()-now)+"ms"+(explain&&!stability.reason().isEmpty()?" | "+stability.reason():""));}}finally{if(input!=source)input.recycle();if(source!=out)source.recycle();out.recycle();busy.set(false);}});
+ recognizer.process(InputImage.fromBitmap(input,0)).addOnCompleteListener(command->bg.post(command),task->{try{if(!stopped&&gen==generation){String answer="OCR failed";if(task.isSuccessful()){Text result=task.getResult();String raw=LayoutReader.read(result);String flat=Engine.flat(raw);boolean valid=!Engine.pulse(flat).isEmpty()&&!Engine.status(flat).isEmpty()&&!Engine.inc(flat).isEmpty(); boolean urgentPartial=(flat.contains("incisions")||flat.contains("patient")||flat.contains("give up"))&&Engine.available(raw).size()>=2&&(Engine.pulse(flat).equals("extremely weak")||Engine.status(flat).equals("heart stopped"));boolean partialGame=Engine.available(raw).size()>=2&&(flat.contains("diagnosis:")||flat.contains("patient"))&&(flat.contains("incisions")||flat.contains("pulse")||flat.contains("status"));if(valid||urgentPartial||partialGame){misses=0;answer=stability.next(raw,greenIncision(result,source),SystemClock.elapsedRealtime());if(autoEnabled&&token==autoToken)observeAuto(result,source,raw,answer,frameX,frameY,frameW,frameH,screenW,screenH,token,now);}else if(flat.contains("surgery failed")||flat.contains("surgery successful")||flat.contains("surgery complete")){stability.reset();misses=0;answer="Case ended";if(autoEnabled)main.post(()->disableAuto("Case ended"));}else{misses++;if(misses>=12)stability.reset();else stability.resetDisplay();answer="Locating panel";if(autoEnabled)main.post(()->unresolvedAuto("Panel not found",token));}}boolean stalled=answer.startsWith("Reading")||answer.startsWith("Find ")||answer.equals("Locating panel")||answer.equals("OCR failed")||answer.equals("Check completion");recognitionRetries=stalled?Math.min(999,recognitionRetries+1):0;if(stalled&&recognitionRetries>=6)answer="Unresolved: "+answer;publish(answer+" · "+(SystemClock.elapsedRealtime()-now)+"ms"+(explain&&!stability.reason().isEmpty()?" | "+stability.reason():""));}}finally{if(input!=source)input.recycle();if(source!=out)source.recycle();out.recycle();busy.set(false);}});
  }catch(Exception e){busy.set(false);hasHash=false;if(editor==null)editing=false;publish("Check capture / OCR");}}
+
+ void createAutoButton(){
+  autoButton=new TextView(this);autoButton.setText("Auto OFF");autoButton.setTextSize(14);autoButton.setTextColor(Color.WHITE);autoButton.setBackgroundColor(0xff424b57);autoButton.setPadding(20,14,20,14);
+  WindowManager.LayoutParams ap=new WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
+  ap.gravity=Gravity.TOP|Gravity.RIGHT;ap.x=8;ap.y=(int)(84*getResources().getDisplayMetrics().density);
+  wm.addView(autoButton,ap);
+  autoButton.setOnTouchListener(new View.OnTouchListener(){float sx,sy;int ox,oy;boolean moved;
+   public boolean onTouch(View v,android.view.MotionEvent e){
+    if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){sx=e.getRawX();sy=e.getRawY();ox=ap.x;oy=ap.y;moved=false;return true;}
+    if(e.getAction()==android.view.MotionEvent.ACTION_MOVE){float dx=e.getRawX()-sx,dy=e.getRawY()-sy;if(Math.abs(dx)+Math.abs(dy)>18)moved=true;if(moved){Rect b=wm.getMaximumWindowMetrics().getBounds();ap.x=Math.max(0,Math.min(b.width()-v.getWidth(),ox-(int)dx));ap.y=Math.max(0,Math.min(b.height()-v.getHeight(),oy+(int)dy));wm.updateViewLayout(v,ap);}return true;}
+    if(e.getAction()==android.view.MotionEvent.ACTION_UP){if(!moved)toggleAuto();return true;}return true;
+   }});
+ }
+ void toggleAuto(){
+  if(autoEnabled){disableAuto("Auto stopped");return;}
+  if(editing||stopped)return;
+  AutoTapService service=AutoTapService.instance;
+  if(service==null){Toast.makeText(this,"Enable GT Auto tools in Android Accessibility first",Toast.LENGTH_LONG).show();return;}
+  AutoTapService.Session session=service.current();
+  if(session==null){Toast.makeText(this,"Open the surgery game before enabling Auto",Toast.LENGTH_SHORT).show();return;}
+  android.graphics.Point size=new android.graphics.Point();wm.getDefaultDisplay().getRealSize(size);
+  if(width!=size.x||height!=size.y){Toast.makeText(this,"Restart capture and choose entire screen for Auto",Toast.LENGTH_LONG).show();return;}
+  autoToken++;autoSession=session;gate.reset();autoUnresolved=0;gesturePending=false;autoEnabled=true;
+  autoButton.setText("Auto ON");autoButton.setBackgroundColor(0xff146c43);publish("Auto enabled — finding game tool");
+ }
+ void disableAuto(String why){
+  boolean was=autoEnabled;autoEnabled=false;autoToken++;autoSession=null;gate.reset();gesturePending=false;autoUnresolved=0;
+  if(autoButton!=null){autoButton.setText("Auto OFF");autoButton.setBackgroundColor(0xff424b57);}
+  if(was&&!why.isEmpty())Toast.makeText(this,why,Toast.LENGTH_SHORT).show();
+ }
+ void unresolvedAuto(String why,int token){
+  if(!autoEnabled||token!=autoToken)return;
+  AutoTapService service=AutoTapService.instance;
+  if(service==null||!service.same(autoSession)){disableAuto("Auto stopped: active window changed");return;}
+  gate.invalidate();
+  long now=SystemClock.elapsedRealtime();if(autoUnresolved==0)autoUnresolved=now;
+  if(now-autoUnresolved>3500||gate.timedOut(now))disableAuto("Auto stopped: "+why);
+ }
+ void observeAuto(Text result,Bitmap image,String raw,String action,int x,int y,int cw,int ch,int sw,int sh,int token,long frameTime){
+  if(action.equals("Case ended")){main.post(()->{if(token==autoToken)disableAuto("Case ended");});return;}
+  String fingerprint=AutoGate.fingerprint(raw);
+  if(!Engine.available(raw).contains(action)||fingerprint.isEmpty()){
+   if(!action.equals("Confirming"))main.post(()->unresolvedAuto(action,token));
+   return;
+  }
+  android.graphics.PointF loc=ToolTarget.locate(result,image,action);
+  if(loc==null){main.post(()->unresolvedAuto("Unable to locate "+action,token));return;}
+  float tx=x+loc.x*cw/image.getWidth(),ty=y+loc.y*ch/image.getHeight();
+  main.post(()->{
+   if(!autoEnabled||token!=autoToken||stopped||editing)return;
+   AutoTapService service=AutoTapService.instance;
+   if(service==null||!service.same(autoSession)){disableAuto("Auto stopped: active window changed");return;}
+   android.graphics.Point size=new android.graphics.Point();wm.getDefaultDisplay().getRealSize(size);
+   if(sw!=size.x||sh!=size.y||sw!=width||sh!=height){disableAuto("Auto stopped: capture coordinates changed");return;}
+   long now=SystemClock.elapsedRealtime();if(now-frameTime>900)return;
+   if(gate.timedOut(now)){disableAuto("Auto stopped: no verified game response");return;}
+   int[] ab=new int[2];autoButton.getLocationOnScreen(ab);
+   if(new Rect(ab[0],ab[1],ab[0]+autoButton.getWidth(),ab[1]+autoButton.getHeight()).contains((int)tx,(int)ty)){disableAuto("Move Auto button away from tool");return;}
+   int[] ob=new int[2];overlay.getLocationOnScreen(ob);
+   if(new Rect(ob[0],ob[1],ob[0]+overlay.getWidth(),ob[1]+overlay.getHeight()).contains((int)tx,(int)ty)){disableAuto("Overlay covers tool");return;}
+   autoUnresolved=0;
+   if(gesturePending||!gate.offer(action,fingerprint,tx,ty,now))return;
+   gesturePending=true;
+   boolean accepted=service.tap(autoSession,new PointF(tx,ty),new Rect(x,y,x+cw,y+ch),ok->{if(token!=autoToken)return;gesturePending=false;if(!ok)disableAuto("Auto gesture cancelled");});
+   if(!accepted){gesturePending=false;disableAuto("Auto gesture not accepted");}
+  });
+ }
  // Different exposure views preserve red/green game text against blue panels.
  static Bitmap enhance(Bitmap source,boolean invert){
   int w=source.getWidth(),h=source.getHeight();int[] px=new int[w*h];source.getPixels(px,0,w,0,0,w,h);
@@ -67,7 +135,7 @@ public class CaptureService extends Service {
   }return false;
  }
 
- void requestCrop(){if(!editing&&!stopped){cropRequested=true;publish("Preparing crop preview…");}}
+ void requestCrop(){disableAuto("Crop editor");if(!editing&&!stopped){cropRequested=true;publish("Preparing crop preview…");}}
  String cropKey(int w,int h){return w>=h?"landscape":"portrait";}
  void loadCrop(int w,int h){
   android.content.SharedPreferences prefs=getSharedPreferences("visual_crop",MODE_PRIVATE);String key=cropKey(w,h);
@@ -91,5 +159,5 @@ public class CaptureService extends Service {
   try{wm.addView(editor,lp);}catch(Exception e){dismissCrop();publish("Crop preview unavailable");}
  }
  void dismissCrop(){if(editor!=null){try{wm.removeView(editor);}catch(Exception ignored){}editor=null;}if(preview!=null){preview.recycle();preview=null;}editing=false;cropRequested=false;}
- @Override public void onDestroy(){stopped=true;dismissCrop();if(overlay!=null){try{wm.removeView(overlay);}catch(Exception ignored){}}if(display!=null)display.release();if(reader!=null)reader.close();if(projection!=null)projection.stop();if(recognizer!=null)recognizer.close();if(worker!=null)worker.quitSafely();super.onDestroy();}
+ @Override public void onDestroy(){stopped=true;disableAuto("");dismissCrop();if(autoButton!=null){try{wm.removeView(autoButton);}catch(Exception ignored){}}if(overlay!=null){try{wm.removeView(overlay);}catch(Exception ignored){}}if(display!=null)display.release();if(reader!=null)reader.close();if(projection!=null)projection.stop();if(recognizer!=null)recognizer.close();if(worker!=null)worker.quitSafely();super.onDestroy();}
 }
