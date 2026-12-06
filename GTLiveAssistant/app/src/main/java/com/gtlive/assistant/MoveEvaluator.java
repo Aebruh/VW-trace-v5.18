@@ -43,6 +43,13 @@ public final class MoveEvaluator {
   if(v.pulse.equals("extremely weak")&&v.tools.contains("Transfusion"))return a.equals("Transfusion");
   if(v.n>0&&v.awake&&v.tools.contains("Anesthetic"))return a.equals("Anesthetic");
   if(v.n==0&&v.rapid&&v.tools.contains("Stitches")&&!v.pulse.equals("weak"))return a.equals("Stitches");
+  // Universal structural invariant: never close the last required pin access.
+  if(a.equals("Stitches")&&v.n>0&&v.s>0&&v.n<=(v.tough?2:1))return false;
+  if(v.nativeGame&&v.s>0&&v.n>=0&&(v.c==null||!v.c.fix()||v.fixed||v.ready||v.unlocked)){
+   int min=v.tough?2:1;
+   if(v.asleep&&v.n>=min&&v.tools.contains("Pins")&&Set.of("Scalpel","Stitches","Pins","Splint","Fix it").contains(a))return a.equals(v.n>min&&v.tools.contains("Stitches")?"Stitches":"Pins");
+   if(v.asleep&&v.n<min&&v.tools.contains("Scalpel")&&Set.of("Scalpel","Stitches","Pins","Splint","Fix it").contains(a))return a.equals("Scalpel");
+  }
   // Native UI: once access has been established, close excess incisions
   // before ordinary repairs. Keep enough access for pins and tough skin.
   if(v.nativeGame&&v.n>0&&v.asleep&&(v.fixed||v.ready||v.unlocked)&&v.s>=0&&v.tools.contains("Stitches")){
@@ -184,6 +191,13 @@ public final class MoveEvaluator {
    Result r=evaluate(raw,continuity.next(raw,false),continuity.reason(),continuity.context());
    if(!r.action.equals(expected[i]))throw new AssertionError("Native closure sequence "+i+" "+r);
   }
+  String truckNative="Surg-E\nPatient was run over by a truck.\nPulse: Steady Status: Unconscious\nTemp: 98.66 Operation site: Unsanitary\nIncisions: ";
+  String truckTools="\nSponge Anesthetic Stitches Scalpel Antiseptic\nAntibiotics Transfusion Splint\nGive up!";
+  expect(truckNative+"0 Bones: 4 shattered\nYou stitched up an incision."+truckTools,"Scalpel");
+  expect(truckNative+"1 Bones: 4 shattered\nIt is becoming hard to see your work.\nYou've made a neat incision."+truckTools+"\nPins Clamp","Pins");
+  expect(truckNative+"1 Bones: 4 shattered\n[Skill Fail (12%)] You somehow tied yourself up in stitches."+truckTools+"\nPins Clamp","Pins");
+  expect(truckNative+"1 Bones: 4 broken"+truckTools+"\nPins Clamp","Stitches");
+  expect(truckNative+"0 Bones: 4 broken"+truckTools,"Splint");
   StableSequence.check();
   int checks=0;
   for(GameKnowledge.Case c:GameKnowledge.CASES)for(String st:new String[]{"Awake","Coming to","Unconscious","Near coma","Heart stopped","unreadable"})for(int n:new int[]{0,1,2,5})for(String pulse:new String[]{"Strong","Weak","Extremely weak"}){
@@ -196,6 +210,6 @@ public final class MoveEvaluator {
    if(r.ranked.size()!=14)throw new AssertionError("not all visible actions considered");
    checks++;
   }
-  System.out.println("26 move preference fixtures, 11 objective-sequence checks and "+checks+" cross-state action ranking invariants passed");
+  System.out.println("31 move preference fixtures, 11 objective-sequence checks and "+checks+" cross-state action ranking invariants passed");
  }
 }
