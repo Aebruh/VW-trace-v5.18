@@ -7,6 +7,7 @@ public final class AutoGate {
  public boolean timedOut(long now){return waiting&&sentAt>0&&now-sentAt>3500;}
  public boolean offer(String action,String state,float x,float y,long now){
   if(action.isEmpty()||state.isEmpty()||sentAt>0&&now-sentAt<350){invalidate();return false;}
+  if(action.equals("Anesthetic")&&lastAction.equals("Anesthetic")){invalidate();return false;}
   boolean unchanged=state.equals(lastState);
   // A visible diagnostic or fix button may be re-tapped once after a likely
   // missed gesture. Never endlessly spend tools on an unchanged observation.
