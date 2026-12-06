@@ -27,6 +27,7 @@ public final class HybridSolver {
   if(x.bleed>=2&&x.n>=r.profile.gate()&&x.sleep>2&&x.blood<80){a.add("Clamp");if(x.sight>0)a.add("Sponge");if(x.blood<60)a.add("Transfusion");for(var e:SurgeryTablebase.edges(r.profile,x.structural()))if(e.action().equals("Stitches"))a.add("Stitches");return a;}
   if(x.heat>=1050){a.add(x.lab?"Antibiotics":"Lab Kit");return a;}
   for(var e:SurgeryTablebase.edges(r.profile,x.structural()))if(TABLE.value(r.diagnosis,r.profile,e.next())<SurgeryTablebase.INF)a.add(e.action());
+  if(x.n>0&&x.sleep>2&&x.sleep<=(r.hyper?4:6)&&x.blood>40&&x.heat<1040&&TABLE.value(r.diagnosis,r.profile,x.structural())>x.sleep*100)a.add("Anesthetic");
   if(x.bleed>0&&x.n==0)a.add("Stitches");
   // The game permits a single incision and closure to eliminate existing
   // blood loss; consider this bridge in the risk model when appropriate.
@@ -143,7 +144,8 @@ public final class HybridSolver {
  }
  static int number(String t,String regex){String a=Engine.get(t,regex);return a.isEmpty()?-1:Integer.parseInt(a);}
  /** Adapter only: uncertain observations never become a confident new state. */
- static Choice recommend(String raw,KnowledgePlanner.Context prior,KnowledgePlanner.Context ctx,boolean green){
+ static Choice recommend(String raw,KnowledgePlanner.Context prior,KnowledgePlanner.Context ctx,boolean green){return recommend(raw,prior,ctx,green,null);}
+ static Choice recommend(String raw,KnowledgePlanner.Context prior,KnowledgePlanner.Context ctx,boolean green,TacticalPlanner.Sedation sedation){
   raw=FieldRepair.normalize(raw);String t=Engine.flat(raw);Set<String>a=Engine.available(raw);
   if(Engine.visibilityBlocked(t,a)&&a.contains("Sponge"))return new Choice("Sponge",0,"Only visible access");
   String status=Engine.status(t),pulse=Engine.pulse(t),temp=Engine.temp(t),inc=Engine.inc(t);
@@ -189,6 +191,7 @@ public final class HybridSolver {
   int sleep=switch(status){case "awake"->0;case "coming to"->2;case "near coma"->14;case "unconscious","unconsious"->5;default->0;};
   boolean hyper=t.contains("hyperactive");
   if(hyper&&sleep>4)sleep=status.equals("near coma")?7:3;
+  if(sedation!=null&&sedation.low>=0){sleep=sedation.low;a=sedation.filter(a);}
   int blood=switch(pulse){case "strong"->95;case "steady"->70;case "weak"->40;default->15;};
   int bleed=Engine.rapid(t)?3:t.contains("losing blood slowly")?1:t.contains("losing blood")?2:t.contains("nasty scar")?2:0;
   int sight=t.contains("hard to see")||t.contains("harder to see")?1:0;
