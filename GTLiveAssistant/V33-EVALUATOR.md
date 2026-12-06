@@ -1,0 +1,7 @@
+# V33 Generalized evaluator (experimental)
+
+V32 memorized 117 state-specific overrides and showed no holdout improvement. V33 instead learns 13 shared weights that score actions from structural progress, bleeding, reserve, fever, visibility, sanitation, sedation, diagnosis progress, access, wake risk, risk of new cuts, baseline preference, and repetition.
+
+The unchanged V32 simulator and fixed baseline are used for comparison. Evolutionary optimization selects weights on training episodes; a separate development suite selects a single policy. Final testing reproduces the V32 scenarios and also uses a fresh separate holdout. Each comparison is paired by scenario and seed (not identical random event trajectories after different actions). The reported promotion screen requires no reduction in wins or increase in deaths for any model and an aggregate win gain on both suites. This is a screening rule, not a guarantee or a statistical confidence claim.
+
+Important limitations: the three simulator families are uncalibrated. The evaluator sees simulator latent blood and sleep values, as the baseline does, unlike real gameplay; this is a privileged-state benchmark. It is not a learned neural network and does not yet perform probabilistic live-state filtering. It does not use V32's memorized policy. No actual account actions, APK integration or live automation changes are made. Actual game validation would be needed before use.
