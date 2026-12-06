@@ -52,8 +52,8 @@ public final class HybridSolver {
   if(success||a.equals("Scalpel")&&outcome!=0){
    switch(a){
     case "Scalpel" -> {if(sleep<=0)dead=true;else{n++;bleed=Math.min(3,bleed+1);if(p==0&&n>=r.profile.required())p=r.profile.button()?1:2;}}
-    case "Stitches" -> {if(n>0)n--;bleed=n==0?0:Math.max(0,bleed-2);}
-    case "Pins" -> {if(s>0&&n>=r.profile.gate()){s--;b++;}}
+    case "Stitches" -> {int before=n;if(n>0)n--;bleed=before==1?0:Math.max(0,bleed-2);}
+    case "Pins" -> {if(s>0&&n>=1){s--;b++;}}
     case "Splint" -> {if(b>0)b--;}
     case "Fix it" -> {p=2;}
     case "Anesthetic" -> {sleep+=r.hyper?4:9;if(sleep>(r.hyper?8:15))dead=true;}
@@ -68,7 +68,8 @@ public final class HybridSolver {
   }
   if(outcome!=0){
    switch(a){
-    case "Scalpel","Pins" -> {bleed=Math.min(3,bleed+1);sight=Math.min(2,sight+1);if(a.equals("Pins")&&r.diagnosis!=null&&r.diagnosis.name().equals("Ecto-Bones")&&(r.vicious||outcome==2))s++;}
+    case "Scalpel" -> bleed=Math.min(3,bleed+1);
+    case "Pins" -> {bleed=Math.min(3,bleed+1);sight=Math.min(2,sight+1);if(r.diagnosis!=null&&r.diagnosis.name().equals("Ecto-Bones")&&(r.vicious||outcome==2))s++;}
     case "Splint" -> bleed=Math.min(3,bleed+1);
     case "Antibiotics" -> heat+=8;
     case "Anesthetic" -> sight=Math.min(2,sight+1);
@@ -76,7 +77,7 @@ public final class HybridSolver {
    }
   }
   // Surrogate per-turn deterioration; no measured server probabilities.
-  if(!a.equals("Anesthetic"))sleep=Math.max(0,sleep-1);
+  if(!a.equals("Anesthetic")||!success)sleep=Math.max(0,sleep-1);
   if(n>0&&sleep==0){bleed=3;sight=2;}
   blood-=bleed*(n>0?4:2)*(r.hemophiliac?2:1);
   if(r.filthy&&bleed>0)dirty=Math.min(3,dirty+1);
@@ -95,7 +96,7 @@ public final class HybridSolver {
    case "Lupus" -> {n++;bleed=Math.min(3,bleed+1);}
    case "Chaos Infection" -> {heat+=10;sleep=0;}
   }}
-  if(blood<=0||heat>=1100||n>12||b>24||s>16)dead=true;
+  if(blood<=0||heat>1100||n>12||b>24||s>16)dead=true;
   return new Patient(n,b,s,p,sleep,heat,clamp(blood,0,100),bleed,sight,dirty,lab,heart,dead);
  }
  static double terminal(Patient x,Rules r){
