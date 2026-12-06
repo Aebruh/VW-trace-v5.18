@@ -6,7 +6,7 @@ import java.util.*;
  * Exact only for modeled useful structural actions, not full server state.
  * Unobserved/variable/malady states are solved on demand, never invented. */
 public final class ReachableTablebase {
- static final int MAGIC=0x47543236, INF=SurgeryTablebase.INF;
+ static final int MAGIC=0x47543231, INF=SurgeryTablebase.INF;
  record Key(int diagnosis,SurgeryTablebase.Profile profile){}
  record Arc(int from,int cost){}
  record Q(int id,int cost){}
