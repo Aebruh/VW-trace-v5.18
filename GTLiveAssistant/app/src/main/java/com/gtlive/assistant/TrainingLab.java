@@ -17,7 +17,7 @@ final class TrainingLab {
  int num(EditText t,int fallback,int min,int max){try{return Math.max(min,Math.min(max,Integer.parseInt(t.getText().toString())));}catch(Exception e){return fallback;}}
  void show(){
   ScrollView scroll=new ScrollView(activity);layout=new LinearLayout(activity);layout.setOrientation(1);layout.setPadding(22,10,22,18);scroll.addView(layout);
-  text("Offline training lab • independent game surrogate\nNo OCR, overlay or accessibility permission. Probabilities and numeric deterioration are experimental.");
+  text("Offline training lab • independent game surrogate\nNo OCR, overlay or accessibility permission. The mechanics are not yet calibrated against real gameplay. Simulated wins do not establish live accuracy.");
   List<String> names=new ArrayList<>();names.add("Random diagnosis");for(var c:GameKnowledge.CASES)names.add(c.name());cases=spinner(names);
   skill=number("Surgeon skill (0–100)","100");buffs=number("Failure-halving buffs (0–3)","0");
   modifier=spinner(List.of("Normal","Tough skin","Hyperactive","Hemophiliac","Absolutely filthy","Antibiotic resistance","Vicious malady","Tough + hyperactive"));
@@ -30,12 +30,12 @@ final class TrainingLab {
   batch=number("Additional training cases (1–5000)","500");
   train=button("Train on randomized cases",this::train);
   summary=text("Preparing built-in policy...");
-  AlertDialog d=new AlertDialog.Builder(activity).setTitle("V29 Native Training Lab").setView(scroll).setNegativeButton("Close",null).create();d.setOnDismissListener(x->closed=true);d.show();setBusy(true);
+  AlertDialog d=new AlertDialog.Builder(activity).setTitle("V31 Mechanics Calibration Lab").setView(scroll).setNegativeButton("Close",null).create();d.setOnDismissListener(x->closed=true);d.show();setBusy(true);
   new Thread(()->{
    String message;
-   try(InputStream in=activity.getAssets().open("survival-v29.book")){book.load(in);message="Built-in policy: "+book.states()+" visited state bins; "+book.qualified()+" qualified bins.";}
+   try(InputStream in=activity.getAssets().open("survival-v31.book")){book.load(in);message="Built-in policy: "+book.states()+" visited state bins; "+book.qualified()+" qualified bins.";}
    catch(Exception e){message="Built-in policy unavailable; baseline solver remains available.";}
-   File local=new File(activity.getFilesDir(),"survival-v29-local.book");
+   File local=new File(activity.getFilesDir(),"survival-v31-local.book");
    if(local.exists())try(InputStream in=new FileInputStream(local)){book.load(in);message="Local policy: "+book.states()+" visited bins; "+book.qualified()+" qualified.";}catch(Exception ignored){}
    String finalMessage=message;ui.post(()->{if(closed)return;summary.setText(finalMessage);loaded=true;setBusy(false);start();});
   },"policy-load").start();
@@ -71,7 +71,7 @@ final class TrainingLab {
   new Thread(()->{
    String report;
    try{var r=book.run(n,seeds.nextLong(),true);
-    File temp=new File(activity.getFilesDir(),"survival-v29-local.tmp"),dest=new File(activity.getFilesDir(),"survival-v29-local.book");
+    File temp=new File(activity.getFilesDir(),"survival-v31-local.tmp"),dest=new File(activity.getFilesDir(),"survival-v31-local.book");
     try(OutputStream out=new FileOutputStream(temp)){book.write(out);}if(!temp.renameTo(dest))throw new IOException("could not save book");
     report="Training: "+r.wins()+"/"+r.cases()+" completed, "+r.deaths()+" deaths, "+r.incomplete()+" incomplete.\n"+book.states()+" visited bins; "+book.qualified()+" qualified. Saved locally.";
    }catch(Exception e){report="Training/save error: "+e.getMessage();}
