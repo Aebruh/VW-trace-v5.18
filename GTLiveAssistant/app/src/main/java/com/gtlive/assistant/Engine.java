@@ -167,6 +167,9 @@ public final class Engine {
  }
  // Regression fixtures transcribed from the player's screenshots.
  public static void main(String[] args){
+  String web="Growpedia panel\nSurg-E\nThe patient has not been diagnosed.\nPulse: Strong Status: Awake\nTemp: 100.2 Operation site: Unclean\nIncisions: 0\nSponge Defibrillator Stitches Splint Fix it\nGrowpedia enabled: Anesthetic; Scalpel; Ultrasound; Antiseptic; Lab Kit;\nGrowpedia log count: 1";
+  if(!available(web).equals(Set.of("Anesthetic","Scalpel","Ultrasound","Antiseptic","Lab Kit")))throw new AssertionError("Growpedia faded tools must not count");
+
   String tools="\nSponge Anesthetic Stitches Scalpel Ultrasound Antiseptic Lab Kit\nTransfusion";
   String unknown="The patient has not been diagnosed.\n";
   check("zero-depth suspected",unknown+"Pulse: Strong Status: Unconscious\nTemp: 98.6 Operation site: Clean\nIncisions: 0\nPatient is losing blood!\nYou stabbed the patient in a vital organ!"+tools,true,"Ultrasound");
