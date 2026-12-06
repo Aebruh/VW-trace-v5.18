@@ -1,7 +1,7 @@
-name: GT Live Assistant V9 Interrupt APK
+name: GT Live Assistant V10 Objective APK
 on:
   push:
-    branches: [gt-live-assistant-v9]
+    branches: [gt-live-assistant-v10]
     paths: ['GTLiveAssistant/**', '.github/workflows/gt-live-assistant-build.yml']
   workflow_dispatch:
 permissions:
@@ -36,6 +36,6 @@ jobs:
         working-directory: GTLiveAssistant
       - uses: actions/upload-artifact@v4
         with:
-          name: GTLiveAssistant-V9-Interrupt-APK
+          name: GTLiveAssistant-V10-Objective-APK
           path: GTLiveAssistant/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
