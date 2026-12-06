@@ -15,10 +15,12 @@ public final class SurvivalSearch {
  static double failure(HybridSolver.Patient x,HybridSolver.Rules r){return Math.min(.95,r.fail()*(x.sight()==1?5:1));}
  // Common random draws, stratified across low/base/high assumed rates.
  static double factor(int sample){return switch(sample%3){case 0->.75;case 1->1;default->1.25;};}
- static HybridSolver.Patient transition(HybridSolver.Patient x,HybridSolver.Rules r,String action,double u,double v,double factor){
+ static HybridSolver.Patient transition(HybridSolver.Patient x,HybridSolver.Rules r,String action,double u,double v,double event,double factor){
   double f=Math.min(.95,failure(x,r)*factor);
   int outcome=u>=f?0:v<.2?2:1;
-  return HybridSolver.step(x,r,action,outcome);
+  // Independent malady frequency is a stress assumption, not a measured game rate.
+  double maladyRate=(r.vicious()?.06:.02)*factor;
+  return HybridSolver.step(x,r,action,outcome,event<maladyRate);
  }
  static String policy(HybridSolver.Patient x,HybridSolver.Rules r,Map<HybridSolver.Patient,String> memo){
   String cached=memo.get(x);if(cached!=null)return cached;
@@ -43,7 +45,7 @@ public final class SurvivalSearch {
   while(t<HORIZON&&!x.won()&&!x.dead()){
    String action=t==0?first:policy(x,r,memo);
    if(action.isEmpty())break;
-   x=transition(x,r,action,rng.nextDouble(),rng.nextDouble(),factor(sample));
+   x=transition(x,r,action,rng.nextDouble(),rng.nextDouble(),rng.nextDouble(),factor(sample));
    t++;
   }
   return new Outcome(x.won(),x.dead(),t);
@@ -110,7 +112,7 @@ public final class SurvivalSearch {
     for(;turns<HORIZON&&!x.dead()&&!x.won();turns++){
      var choice=mode==0?HybridSolver.solve(x,rules,null):solve(x,rules,null);
      if(choice==null)break;
-     x=transition(x,rules,choice.action(),rng.nextDouble(),rng.nextDouble(),1);
+     x=transition(x,rules,choice.action(),rng.nextDouble(),rng.nextDouble(),rng.nextDouble(),1);
     }
     if(mode==0){if(x.won())baseWins++;if(x.dead())baseDead++;baseTurns+=turns;}
     else{if(x.won())newWins++;if(x.dead())newDead++;newTurns+=turns;}
