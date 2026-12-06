@@ -1,7 +1,7 @@
-name: GT Live Assistant V13 Continuity APK
+name: GT Live Assistant V14 Auto Practice APK
 on:
   push:
-    branches: [gt-live-assistant-v13]
+    branches: [gt-live-assistant-v14]
     paths: ['GTLiveAssistant/**', '.github/workflows/gt-live-assistant-build.yml']
   workflow_dispatch:
 permissions:
@@ -39,6 +39,6 @@ jobs:
         working-directory: GTLiveAssistant
       - uses: actions/upload-artifact@v4
         with:
-          name: GTLiveAssistant-V13-Continuity-APK
+          name: GTLiveAssistant-V14-AutoPractice-APK
           path: GTLiveAssistant/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
