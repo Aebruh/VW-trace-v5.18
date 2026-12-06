@@ -29,7 +29,7 @@ public final class MoveEvaluator {
  static boolean needAccess(View v){
   int d=depth(v);
   return v.s>0&&v.n<(v.tough?2:1)||v.tough&&v.b>0&&v.n<2||
-   v.c!=null&&d>v.n&&!v.fixed&&!v.ready&&(v.c.fix()||!v.opened&&(v.c.name().equals("Nose Job")||v.c.name().equals("Broken Everything")));
+   v.c!=null&&d>v.n&&!v.fixed&&!v.ready&&!(v.nativeGame&&v.unlocked&&!v.tough)&&(v.c.fix()||!v.opened&&(v.c.name().equals("Nose Job")||v.c.name().equals("Broken Everything")));
  }
  static Map<String,Double> routes(View v){
   if(v.c==null||v.c.flu()||v.n<0||v.n>12||v.b<0||v.s<0||v.b>16||v.s>16||v.status.isEmpty())return Map.of();
@@ -175,6 +175,15 @@ public final class MoveEvaluator {
   expect("Surg-E\nDiagnosis: Massive Trauma\nPulse: Strong Status: Unconscious\nTemp: 98.6 Operation site: Clean\nIncisions: 1 Bones: 3 broken, 2 shattered\nFix it"+nativeTools,"Pins");
   expect("Surg-E\nDiagnosis: Massive Trauma\nPulse: Strong Status: Unconscious\nTemp: 98.6 Operation site: Clean\nIncisions: 0 Bones: 5 broken\nFix it"+nativeTools,"Fix it");
   expect("Surg-E\nDiagnosis: Massive Trauma\nThe patient exhibits very tough skin.\nPulse: Strong Status: Unconscious\nTemp: 98.6 Operation site: Clean\nIncisions: 2 Bones: 0 broken, 0 shattered\nFix it"+nativeTools,"Fix it");
+  KnowledgePlanner continuity=new KnowledgePlanner();
+  String mt="Surg-E\nDiagnosis: Massive Trauma\nPulse: Strong Status: Unconscious\nTemp: 98.6 Operation site: Clean\nIncisions: ";
+  String[] boneStates={"3 Bones: 3 broken, 2 shattered","2 Bones: 3 broken, 2 shattered","1 Bones: 3 broken, 2 shattered","1 Bones: 4 broken, 1 shattered","1 Bones: 5 broken","0 Bones: 5 broken"};
+  String[] expected={"Stitches","Stitches","Pins","Pins","Stitches","Fix it"};
+  for(int i=0;i<boneStates.length;i++){
+   String raw=mt+boneStates[i]+"\nFix it"+nativeTools;
+   Result r=evaluate(raw,continuity.next(raw,false),continuity.reason(),continuity.context());
+   if(!r.action.equals(expected[i]))throw new AssertionError("Native closure sequence "+i+" "+r);
+  }
   StableSequence.check();
   int checks=0;
   for(GameKnowledge.Case c:GameKnowledge.CASES)for(String st:new String[]{"Awake","Coming to","Unconscious","Near coma","Heart stopped","unreadable"})for(int n:new int[]{0,1,2,5})for(String pulse:new String[]{"Strong","Weak","Extremely weak"}){
@@ -187,6 +196,6 @@ public final class MoveEvaluator {
    if(r.ranked.size()!=14)throw new AssertionError("not all visible actions considered");
    checks++;
   }
-  System.out.println("26 move preference fixtures, 5 objective-sequence checks and "+checks+" cross-state action ranking invariants passed");
+  System.out.println("26 move preference fixtures, 11 objective-sequence checks and "+checks+" cross-state action ranking invariants passed");
  }
 }
