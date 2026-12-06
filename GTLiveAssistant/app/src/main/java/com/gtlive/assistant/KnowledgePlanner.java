@@ -120,6 +120,8 @@ public final class KnowledgePlanner {
   if(n==0&&rapid)return pick(a,"Stitches","Interrupt: initial rapid bleeding");
   if(c!=null&&c.name().equals("Broken Everything")&&ready&&!fixed)return pick(a,"Fix it","Visible optional objective button");
   if(c==null){
+   // Stabilize the observed fever after a successful lab before selecting the next diagnostic test.
+   if(lab&&a.contains("Antibiotics")&&(temp>=100.4&&rising||fast&&temp>=100))return out("Antibiotics","Diagnostic reasoning: lab unlocked infection treatment; address rising fever");
    // Opening symptoms narrow the plausible diagnoses, but do not invent a precise label.
    if((fast||rising&&temp>=100.4)&&!lab&&a.contains("Lab Kit"))return out("Lab Kit","Rapid fever clue before other diagnostic moves");
    if(n==0&&bleed&&!rapid&&!pulse.equals("weak")&&a.contains("Stitches"))return out("Stitches","Likely bone or minor injury: stop initial bleeding");
@@ -269,7 +271,15 @@ public final class KnowledgePlanner {
   String gone="MiwaMiwa\nDiagnosis: Broken Everything\nPulse: Strong Status: Unconscious\nTemp: 99 Operation site: Clean\nIncisions: 2\nYou mopped up the operating site."+t+"\nGive up!";
   for(int i=0;i<3;i++)eq(k.next(gone,true),"Reading bones");
   eq(k.next(gone,true),"Stitches");
-  System.out.println(tests+" complete deterministic game-plan simulations and 27 observation assertions passed");
+  k.reset();
+  String unknown="The patient exhibits very tough skin. Possibly a superhero.\nThe patient has not been diagnosed.\nPulse: Strong Status: Awake\nTemp: ";
+  String unknownTools="\nIncisions: 0\nSponge Anesth... Stitches Scalpel Ultraso... Antisep...\nLab Kit Transfu...";
+  eq(k.next(unknown+"101.6 Operation site: Unclean\nPatient's fever is climbing rapidly!"+unknownTools,false),"Lab Kit");
+  eq(k.next(unknown+"101.6 Operation site: Unclean\nPatient's fever is climbing rapidly!\nYou performed lab work on the patient, and have antibiotics at the ready."+unknownTools+"\nAntibio...",false),"Antibiotics");
+  eq(k.next(unknown+"99.2 Operation site: Unclean\nYou used antibiotics to reduce the patient's infection."+unknownTools+"\nAntibio...",false),"Ultrasound");
+  k.reset();
+  eq(k.next(unknown+"98.6 Operation site: Not sanitized"+unknownTools,false),"Ultrasound");
+  System.out.println(tests+" complete deterministic game-plan simulations and 31 observation assertions passed");
  }
  static void eq(String got,String... want){if(!Arrays.asList(want).contains(got))throw new AssertionError("Expected "+Arrays.toString(want)+" got "+got);}
 }
