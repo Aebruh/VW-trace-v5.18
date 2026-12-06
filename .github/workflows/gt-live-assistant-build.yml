@@ -1,7 +1,7 @@
-name: GT Live Assistant V25 Adaptive Risk APK
+name: GT Live Assistant V26 Reachable State Solver APK
 on:
   push:
-    branches: [gt-live-assistant-v25]
+    branches: [gt-live-assistant-v26]
     paths: ['GTLiveAssistant/**', '.github/workflows/gt-live-assistant-build.yml']
   workflow_dispatch:
 permissions:
@@ -26,7 +26,7 @@ jobs:
         working-directory: GTLiveAssistant
         run: |
           mkdir -p /tmp/gt-engine-test
-          javac -d /tmp/gt-engine-test app/src/main/java/com/gtlive/assistant/Engine.java app/src/main/java/com/gtlive/assistant/StableAdvice.java app/src/main/java/com/gtlive/assistant/TrainedPolicy.java app/src/main/java/com/gtlive/assistant/PanelLocator.java app/src/main/java/com/gtlive/assistant/ReasoningBrain.java app/src/main/java/com/gtlive/assistant/GameKnowledge.java app/src/main/java/com/gtlive/assistant/KnowledgePlanner.java app/src/main/java/com/gtlive/assistant/FieldRepair.java app/src/main/java/com/gtlive/assistant/TileGeometry.java app/src/main/java/com/gtlive/assistant/AutoGate.java app/src/main/java/com/gtlive/assistant/IconMatcher.java app/src/main/java/com/gtlive/assistant/ReasoningSupervisor.java app/src/main/java/com/gtlive/assistant/MoveEvaluator.java app/src/main/java/com/gtlive/assistant/SurgeryTablebase.java app/src/main/java/com/gtlive/assistant/HybridSolver.java
+          javac -d /tmp/gt-engine-test app/src/main/java/com/gtlive/assistant/Engine.java app/src/main/java/com/gtlive/assistant/StableAdvice.java app/src/main/java/com/gtlive/assistant/TrainedPolicy.java app/src/main/java/com/gtlive/assistant/PanelLocator.java app/src/main/java/com/gtlive/assistant/ReasoningBrain.java app/src/main/java/com/gtlive/assistant/GameKnowledge.java app/src/main/java/com/gtlive/assistant/KnowledgePlanner.java app/src/main/java/com/gtlive/assistant/FieldRepair.java app/src/main/java/com/gtlive/assistant/TileGeometry.java app/src/main/java/com/gtlive/assistant/AutoGate.java app/src/main/java/com/gtlive/assistant/IconMatcher.java app/src/main/java/com/gtlive/assistant/ReasoningSupervisor.java app/src/main/java/com/gtlive/assistant/MoveEvaluator.java app/src/main/java/com/gtlive/assistant/SurgeryTablebase.java app/src/main/java/com/gtlive/assistant/HybridSolver.java app/src/main/java/com/gtlive/assistant/ReachableTablebase.java
           java -cp /tmp/gt-engine-test com.gtlive.assistant.Engine
           java -cp /tmp/gt-engine-test com.gtlive.assistant.TrainedPolicy
           java -cp /tmp/gt-engine-test com.gtlive.assistant.PanelLocator
@@ -44,12 +44,12 @@ jobs:
         working-directory: GTLiveAssistant
         run: |
           mkdir -p app/src/main/assets
-          java -Xmx768m -cp /tmp/gt-engine-test com.gtlive.assistant.SurgeryTablebase app/src/main/assets/surgery-v25.tb
+          java -Xmx768m -cp /tmp/gt-engine-test com.gtlive.assistant.ReachableTablebase app/src/main/assets/surgery-v26.tb
           java -Xmx768m -cp /tmp/gt-engine-test com.gtlive.assistant.HybridSolver
       - run: gradle --no-daemon assembleDebug
         working-directory: GTLiveAssistant
       - uses: actions/upload-artifact@v4
         with:
-          name: GTLiveAssistant-V25-AdaptiveRisk-APK
+          name: GTLiveAssistant-V26-ReachableSolver-APK
           path: GTLiveAssistant/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
