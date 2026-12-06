@@ -1,7 +1,7 @@
-name: GT Live Assistant V7 Reasoning APK
+name: GT Live Assistant V8 Adaptive APK
 on:
   push:
-    branches: [gt-live-assistant-v7]
+    branches: [gt-live-assistant-v8]
     paths: ['GTLiveAssistant/**', '.github/workflows/gt-live-assistant-build.yml']
   workflow_dispatch:
 permissions:
@@ -35,6 +35,6 @@ jobs:
         working-directory: GTLiveAssistant
       - uses: actions/upload-artifact@v4
         with:
-          name: GTLiveAssistant-V7-Reasoning-APK
+          name: GTLiveAssistant-V8-Adaptive-APK
           path: GTLiveAssistant/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
