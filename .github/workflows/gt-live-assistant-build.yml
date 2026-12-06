@@ -1,7 +1,7 @@
-name: GT Live Assistant V30 Tactical Search APK
+name: GT Live Assistant V31 Mechanics Calibration APK
 on:
   push:
-    branches: [gt-live-assistant-v30]
+    branches: [gt-live-assistant-v31]
     paths: ['GTLiveAssistant/**', '.github/workflows/gt-live-assistant-build.yml']
   workflow_dispatch:
 permissions:
@@ -26,7 +26,7 @@ jobs:
         working-directory: GTLiveAssistant
         run: |
           mkdir -p /tmp/gt-engine-test
-          javac -d /tmp/gt-engine-test app/src/main/java/com/gtlive/assistant/Engine.java app/src/main/java/com/gtlive/assistant/StableAdvice.java app/src/main/java/com/gtlive/assistant/TrainedPolicy.java app/src/main/java/com/gtlive/assistant/PanelLocator.java app/src/main/java/com/gtlive/assistant/ReasoningBrain.java app/src/main/java/com/gtlive/assistant/GameKnowledge.java app/src/main/java/com/gtlive/assistant/KnowledgePlanner.java app/src/main/java/com/gtlive/assistant/FieldRepair.java app/src/main/java/com/gtlive/assistant/TileGeometry.java app/src/main/java/com/gtlive/assistant/AutoGate.java app/src/main/java/com/gtlive/assistant/IconMatcher.java app/src/main/java/com/gtlive/assistant/ReasoningSupervisor.java app/src/main/java/com/gtlive/assistant/MoveEvaluator.java app/src/main/java/com/gtlive/assistant/SurgeryTablebase.java app/src/main/java/com/gtlive/assistant/HybridSolver.java app/src/main/java/com/gtlive/assistant/ReachableTablebase.java app/src/main/java/com/gtlive/assistant/SurvivalSearch.java app/src/main/java/com/gtlive/assistant/TrainingSimulator.java app/src/main/java/com/gtlive/assistant/PolicyBook.java app/src/main/java/com/gtlive/assistant/TacticalPlanner.java
+          javac -d /tmp/gt-engine-test app/src/main/java/com/gtlive/assistant/Engine.java app/src/main/java/com/gtlive/assistant/StableAdvice.java app/src/main/java/com/gtlive/assistant/TrainedPolicy.java app/src/main/java/com/gtlive/assistant/PanelLocator.java app/src/main/java/com/gtlive/assistant/ReasoningBrain.java app/src/main/java/com/gtlive/assistant/GameKnowledge.java app/src/main/java/com/gtlive/assistant/KnowledgePlanner.java app/src/main/java/com/gtlive/assistant/FieldRepair.java app/src/main/java/com/gtlive/assistant/TileGeometry.java app/src/main/java/com/gtlive/assistant/AutoGate.java app/src/main/java/com/gtlive/assistant/IconMatcher.java app/src/main/java/com/gtlive/assistant/ReasoningSupervisor.java app/src/main/java/com/gtlive/assistant/MoveEvaluator.java app/src/main/java/com/gtlive/assistant/SurgeryTablebase.java app/src/main/java/com/gtlive/assistant/HybridSolver.java app/src/main/java/com/gtlive/assistant/ReachableTablebase.java app/src/main/java/com/gtlive/assistant/SurvivalSearch.java app/src/main/java/com/gtlive/assistant/TrainingSimulator.java app/src/main/java/com/gtlive/assistant/PolicyBook.java app/src/main/java/com/gtlive/assistant/TacticalPlanner.java app/src/main/java/com/gtlive/assistant/ObservationJournal.java app/src/main/java/com/gtlive/assistant/MechanicsAudit.java
           java -cp /tmp/gt-engine-test com.gtlive.assistant.Engine
           java -cp /tmp/gt-engine-test com.gtlive.assistant.TrainedPolicy
           java -cp /tmp/gt-engine-test com.gtlive.assistant.PanelLocator
@@ -44,19 +44,19 @@ jobs:
         working-directory: GTLiveAssistant
         run: |
           mkdir -p app/src/main/assets
-          java -Xmx768m -cp /tmp/gt-engine-test com.gtlive.assistant.ReachableTablebase app/src/main/assets/surgery-v26.tb
+          java -Xmx768m -cp /tmp/gt-engine-test com.gtlive.assistant.ReachableTablebase app/src/main/assets/surgery-v31.tb
           java -Xmx768m -cp /tmp/gt-engine-test com.gtlive.assistant.HybridSolver
           java -Xmx768m -cp /tmp/gt-engine-test com.gtlive.assistant.SurvivalSearch
-      - name: Verify expert shortcut and sedation regressions
+      - name: Verify documented model and calibration recorder
         working-directory: GTLiveAssistant
-        run: java -Xmx768m -cp /tmp/gt-engine-test com.gtlive.assistant.TacticalPlanner
-      - name: Train randomized policy and validate held-out cases
-        working-directory: GTLiveAssistant
-        run: java -Xmx1024m -cp /tmp/gt-engine-test com.gtlive.assistant.PolicyBook app/src/main/assets/survival-v29.book 8352
+        run: |
+          java -Xmx768m -cp /tmp/gt-engine-test com.gtlive.assistant.MechanicsAudit
+          java -cp /tmp/gt-engine-test com.gtlive.assistant.ObservationJournal
+          python3 calibration/summarize_transitions.py calibration/audited_transitions.csv
       - run: gradle --no-daemon assembleDebug || gradle --no-daemon assembleDebug || gradle --no-daemon assembleDebug
         working-directory: GTLiveAssistant
       - uses: actions/upload-artifact@v4
         with:
-          name: GTLiveAssistant-V30-TacticalSearch-APK
+          name: GTLiveAssistant-V31-MechanicsCalibration-APK
           path: GTLiveAssistant/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
