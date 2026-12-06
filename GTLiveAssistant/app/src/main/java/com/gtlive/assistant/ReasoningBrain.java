@@ -60,8 +60,18 @@ public final class ReasoningBrain {
   if(v.status.equals("heart stopped"))return pick(a,"Defibrillator","Urgent game condition");
   if(v.pulse.equals("extremely weak"))return pick(a,"Transfusion","Critical game pulse");
   if(Engine.blind(v.text)||a.size()==1&&a.contains("Sponge")&&v.n>=0)return pick(a,"Sponge","Game controls indicate blocked visibility");
-  // Objective-specific decisions require only the fields relevant to them.
-  if(objectiveFixed&&v.n>0&&a.contains("Stitches")&&!v.status.equals("awake"))return decide("Stitches","Closure phase remembered");
+  // Re-evaluate interrupt conditions before resuming any remembered game plan.
+  if(v.n>0&&(v.status.equals("awake")||v.status.equals("coming to")||v.text.contains("patient is coming to!")))
+   return pick(a,"Anesthetic","Interrupt: waking during open objective");
+  if(v.pulse.equals("weak")&&v.rapid&&a.contains("Transfusion"))return decide("Transfusion","Interrupt: rapidly falling game pulse");
+  if(!Double.isNaN(v.heat)&&(v.heat>=104||(v.fast&&v.heat>=102)))
+   return pick(a,labDone?"Antibiotics":"Lab Kit","Interrupt: rising game temperature");
+  if(v.fast&&v.n==0&&known.isEmpty()&&!labDone&&a.contains("Lab Kit"))
+   return decide("Lab Kit","Rapid fever clue before other diagnostic moves");
+  if(TrainedPolicy.FLU.contains(belief)&&labDone&&a.contains("Antibiotics"))
+   return decide("Antibiotics","Confirmed flu objective");
+  // Only resume closure when the relevant changing conditions are actually observed.
+  if(objectiveFixed&&v.n>0&&a.contains("Stitches")&&v.status.equals("unconscious")&&!v.pulse.isEmpty()&&!Double.isNaN(v.heat)&&v.shattered==0)return decide("Stitches","Closure phase, interrupt checks passed");
   if(v.broken>0&&v.shattered==0&&v.n==0&&a.contains("Splint")&&!v.rapid)return decide("Splint","Remaining bone objective");
   if(!v.valid()){
    if(v.ready&&v.n>=0&&a.contains("Fix it")&&!objectiveFixed)return decide("Fix it","Explicit visible objective");
@@ -84,7 +94,8 @@ public final class ReasoningBrain {
    if(v.n>0&&a.contains("Stitches"))return decide("Stitches","Complete closure phase");
    if(v.broken>0&&a.contains("Splint"))return decide("Splint","Remaining bone objective");
    if(v.bleed&&a.contains("Stitches"))return decide("Stitches","Remaining game bleeding");
-   if(v.heat>98.6&&a.contains("Antibiotics"))return decide("Antibiotics","Remaining infection objective");
+   if(v.heat>100.4){String tool=labDone?"Antibiotics":"Lab Kit";if(a.contains(tool))return decide(tool,"Completion blocked by game temperature");}
+   if(v.heat>98.6&&a.contains("Antibiotics")&&Engine.rising(v.text))return decide("Antibiotics","Remaining infection objective");
    return decide("Check completion","Main objective confirmed complete");
   }
   if(v.ready&&a.contains("Fix it"))return decide("Fix it","Explicit objective available");
@@ -168,7 +179,22 @@ public final class ReasoningBrain {
   check("single tool visibility",b.next(world+"2\nYou can't see what you are doing!\nSponge",true),"Sponge");
   b.reset();
   check("remaining trauma bone",b.next("Diagnosis: Serious Trauma\nPulse: Steady Status: Awake\nTemp: 100.34 Operation site: Unsanitary\nIncisions: 0\nBones: 1 broken, 0 shattered\nSplint Stitches Sponge",true),"Splint");
-  System.out.println("11 reasoning regression cases passed");
+  b.reset();
+  String brain="Diagnosis: Brain Tumor\nPulse: Strong Status: ";
+  String bt="\nSponge Anesthetic Stitches Scalpel Ultrasound Antiseptic Lab Kit";
+  check("brain waking interrupts new closure",b.next(brain+"Coming to\nTemp: 98.68 Operation site: Unsanitary\nIncisions: 5\nYou fixed the brain tumor! Now close the patient up."+bt,true),"Anesthetic");
+  check("resume closure",b.next(brain+"Unconscious\nTemp: 98.84 Operation site: Unsanitary\nIncisions: 5\nThe patient falls into a deep sleep."+bt,true),"Stitches");
+  check("waking interrupts remembered closure",b.next(brain+"Coming to\nTemp: 99.2 Operation site: Unsanitary\nIncisions: 4\nYou stitched up an incision."+bt,true),"Anesthetic");
+  check("urgent fever interrupts closure",b.next(brain+"Unconscious\nTemp: 104.6 Operation site: Unsanitary\nIncisions: 4\nPatient's fever is climbing rapidly!"+bt,true),"Lab Kit");
+  b.reset();
+  String kidney="Diagnosis: Kidney Failure\nPulse: Strong Status: Unconscious\nTemp: 101.45 Operation site: Unclean\nIncisions: ";
+  check("kidney fixed",b.next(kidney+"1\nYou fixed the kidney failure! Now close the patient up."+bt,true),"Stitches");
+  check("kidney residual fever",b.next(kidney+"0\nPatient's fever is slowly rising.\nYou stitched up the last incision."+bt,true),"Lab Kit");
+  b.reset();
+  check("flu with missing temperature",b.next("Diagnosis: Turtle Flu\nPulse: Strong Status: Awake\nIncisions: 0\nLab results: the patient has Turtle Flu.\nYou performed lab work on the patient.\nAntibiotics Sponge",false),"Antibiotics");
+  b.reset();
+  check("initial fast fever",b.next(head.replace("98.6","100")+"Patient's fever is climbing rapidly!"+bt,false),"Lab Kit");
+  System.out.println("19 reasoning regression cases passed");
  }
  static void check(String name,String got,String want){if(!want.equals(got))throw new AssertionError(name+": expected "+want+" got "+got);}
 }
