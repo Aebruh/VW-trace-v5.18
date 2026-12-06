@@ -1,0 +1,175 @@
+package com.gtlive.assistant;
+import java.util.*;
+/** Game-only receding-horizon planner. Exact stochastic rates are not modeled.
+ * The structural search is deterministic; risk interrupts are conservative estimates.
+ */
+public final class KnowledgePlanner {
+ private GameKnowledge.Case known;
+ private boolean fixed,unlocked,opened,lab,opening;
+ private String why="";
+ public void reset(){known=null;fixed=unlocked=opened=lab=opening=false;why="";}
+ public String reason(){return why;}
+ private String out(String action,String reason){why=reason;return action;}
+ private String pick(Set<String>a,String action,String reason){return out(a.contains(action)?action:"Find "+action,reason);}
+ private record State(int n,int b,int s,boolean fixed,boolean unlocked,boolean opened,boolean sleeping){}
+ private record Node(State state,double cost,List<String> path){}
+ private record Edge(String tool,State next,double cost){}
+ static boolean goal(State x,GameKnowledge.Case c){
+  return x.n==0&&x.b==0&&x.s==0&&(!c.fix()||x.fixed)&&(!c.name().equals("Nose Job")||x.opened);
+ }
+ static List<Edge> edges(State x,GameKnowledge.Case c,boolean tough){
+  List<Edge> e=new ArrayList<>();
+  int gate=tough?2:1;
+  int depth=c.fix()?Math.max(c.depth(),tough?2:0):c.name().equals("Nose Job")?c.depth():0;
+  int target=Math.max(!x.fixed&&c.fix()&&!x.unlocked?depth:0,x.s>0?gate:0);
+  if(tough&&x.b>0)target=Math.max(target,2);
+  if(c.name().equals("Nose Job")&&!x.opened)target=Math.max(target,c.depth());
+  boolean access=x.n>=gate;
+  if(x.n<target&&x.sleeping)e.add(new Edge("Scalpel",new State(x.n+1,x.b,x.s,x.fixed,x.unlocked||(c.fix()&&x.n+1>=depth),true,true),1.35));
+  if(!x.sleeping&&x.n<target)e.add(new Edge("Anesthetic",new State(x.n,x.b,x.s,x.fixed,x.unlocked,x.opened,true),1));
+  if(x.s>0&&access)e.add(new Edge("Pins",new State(x.n,x.b+1,x.s-1,x.fixed,x.unlocked,x.opened,x.sleeping),1));
+  if(x.b>0&&(!tough||x.n>=2))e.add(new Edge("Splint",new State(x.n,x.b-1,x.s,x.fixed,x.unlocked,x.opened,x.sleeping),1));
+  if(c.fix()&&!x.fixed&&x.unlocked&&(!tough||x.n>=2))e.add(new Edge("Fix it",new State(x.n,x.b,x.s,true,false,x.opened,x.sleeping),0.25));
+  // Closing is allowed, but the search prices reopening and lost access automatically.
+  if(x.n>0&&x.sleeping)e.add(new Edge("Stitches",new State(x.n-1,x.b,x.s,x.fixed,x.unlocked&&(!tough||x.n-1>=2),x.opened,true),1));
+  if(x.n>0&&!x.sleeping)e.add(new Edge("Anesthetic",new State(x.n,x.b,x.s,x.fixed,x.unlocked,x.opened,true),1));
+  return e;
+ }
+ static List<String> plan(State start,GameKnowledge.Case c,boolean tough,Set<String> first){
+  PriorityQueue<Node> q=new PriorityQueue<>(Comparator.comparingDouble(Node::cost).thenComparing(n->String.join("|",n.path)));
+  Map<State,Double> seen=new HashMap<>();
+  q.add(new Node(start,0,List.of()));int visits=0;
+  while(!q.isEmpty()&&visits++<4000){
+   Node n=q.poll();
+   if(seen.getOrDefault(n.state,Double.POSITIVE_INFINITY)<=n.cost)continue;
+   seen.put(n.state,n.cost);
+   if(goal(n.state,c))return n.path;
+   for(Edge e:edges(n.state,c,tough)){
+    if(n.path.isEmpty()&&!first.contains(e.tool))continue;
+    double cost=n.cost+e.cost;
+    if(cost>=seen.getOrDefault(e.next,Double.POSITIVE_INFINITY))continue;
+    List<String> p=new ArrayList<>(n.path);p.add(e.tool);q.add(new Node(e.next,cost,p));
+   }
+  }
+  return List.of();
+ }
+ static int count(String t,String regex){String v=Engine.get(t,regex);return v.isEmpty()?-1:Integer.parseInt(v);}
+ public String next(String raw,boolean green){
+  String t=Engine.flat(raw);Set<String>a=Engine.available(raw);
+  boolean end=t.contains("surgery failed")||t.contains("surgery successful")||t.contains("surgery complete");
+  if(end){reset();return out("Case ended","Result detected");}
+  boolean prepped=t.contains("patient is prepped for surgery");
+  if(prepped&&!opening)reset();opening=prepped;
+  GameKnowledge.Case c=GameKnowledge.identify(t);
+  if(c!=null&&known!=null&&c!=known){reset();opening=prepped;}
+  if(c!=null)known=c;c=known;
+  String st=Engine.status(t),pulse=Engine.pulse(t),ts=Engine.temp(t),ns=Engine.inc(t);
+  int n=ns.isEmpty()?-1:Integer.parseInt(ns);
+  double temp=ts.isEmpty()?Double.NaN:Double.parseDouble(ts);
+  int b=count(t,"(\\d+)\\s+broken"),s=count(t,"(\\d+)\\s+shattered");
+  boolean tough=t.contains("tough skin"),hyper=t.contains("hyperactive"),ready=a.contains("Fix it");
+  boolean bleed=t.contains("losing blood"),rapid=Engine.rapid(t)||t.contains("losing blood very rapidly");
+  boolean fast=Engine.fast(t),rising=Engine.rising(t),poor=t.contains("hard to see")||t.contains("harder to see");
+  boolean dirty=t.matches(".*operation site\\s*[:;]?\\s*(unclean|unsanitary|not sanitized).*");
+  boolean asleep=st.equals("unconscious")||st.equals("unconsious")||st.equals("near coma");
+  if(n>0)opened=true;
+  if(ready)unlocked=true;
+  if(t.contains("now close the patient up")||TrainedPolicy.fixed(t)||t.contains("you fixed the"))fixed=true;
+  if(t.contains("worms")&&(t.contains("escaped")||t.contains("escape back"))){fixed=false;unlocked=ready;}
+  if(tough&&n<2&&!ready)unlocked=false;
+  if(a.contains("Antibiotics")||t.contains("performed lab work")||t.contains("already did lab work"))lab=true;
+  if(lab)a.remove("Lab Kit");
+  if(Engine.blind(t)||a.size()==1&&a.contains("Sponge"))return pick(a,"Sponge","Interrupt: visibility blocks game actions");
+  if(st.equals("heart stopped"))return pick(a,"Defibrillator","Interrupt: heart stopped");
+  if(pulse.equals("extremely weak"))return pick(a,"Transfusion","Interrupt: critical pulse");
+  if(t.contains("love struck")&&a.contains("Love Mallet"))return out("Love Mallet","Interrupt: seasonal objective");
+  if(n>0&&(st.equals("awake")||st.equals("coming to")||t.contains("patient is coming to!")))
+   return pick(a,"Anesthetic","Interrupt: waking with open incisions");
+  if(pulse.equals("weak")&&rapid&&a.contains("Transfusion"))return out("Transfusion","Interrupt: rapid blood loss");
+  if(temp>=104||fast&&temp>=102)return pick(a,lab?"Antibiotics":"Lab Kit","Interrupt: fever risk");
+  if(c!=null&&c.flu()){
+   if(!lab)return pick(a,"Lab Kit","Confirmed flu objective");
+   if(Double.isNaN(temp)||temp>100.4||rising)return pick(a,"Antibiotics","Confirmed flu objective");
+   return out("Check completion","Flu temperature objective met");
+  }
+  if(n==0&&rapid)return pick(a,"Stitches","Interrupt: initial rapid bleeding");
+  if(c==null){
+   // Opening symptoms narrow the plausible diagnoses, but do not invent a precise label.
+   if(fast&&!lab&&a.contains("Lab Kit"))return out("Lab Kit","Rapid fever clue before other diagnostic moves");
+   if(n==0&&bleed&&!rapid&&!pulse.equals("weak")&&a.contains("Stitches"))return out("Stitches","Likely bone or minor injury: stop initial bleeding");
+   if(a.contains("Ultrasound"))return out("Ultrasound",green?"Confirm zero-depth or ready objective":"Ambiguous diagnosis: resolve before irreversible cut");
+   if(!lab&&a.contains("Lab Kit")&&rising)return out("Lab Kit","Resolve fever clue");
+   return out("Reading diagnosis","Insufficient evidence for an irreversible action");
+  }
+  if(n<0||n>20)return out("Reading incisions","Required structural field");
+  if(b<0){if(c.broken()==0&&c.shattered()==0)b=0;else return out("Reading bones","Bone count required");}
+  if(s<0){if(c.shattered()==0)s=0;else if(b==0&&t.contains("no broken or shattered bones"))s=0;else return out("Reading bones","Shattered count required");}
+  if(b>30||s>30)return out("Reading bones","Implausible OCR count");
+  if(pulse.isEmpty()||st.isEmpty()||Double.isNaN(temp))return out("Reading stats","Need current risk fields");
+  if(pulse.equals("weak")&&bleed&&a.contains("Transfusion"))return out("Transfusion","Restore reserve before further moves");
+  if(rapid&&n>0&&!fixed&&!ready&&a.contains("Clamp")&&(!tough||n>=2))return out("Clamp","Preserve access while reducing rapid bleeding");
+  if(n==0&&bleed&&a.contains("Stitches")&&!(s>0&&asleep))return out("Stitches","Remaining bleeding");
+  if(fixed&&n==0&&b==0&&s==0&&temp>100.4)return pick(a,lab?"Antibiotics":"Lab Kit","Finish temperature objective");
+  if(!c.fix()&&n==0&&b==0&&s==0&&temp>100.4)return pick(a,lab?"Antibiotics":"Lab Kit","Finish temperature objective");
+  int remaining=Math.max(0,c.depth()-n)+n+b+2*s+(c.fix()&&!fixed?1:0);
+  if(rising&&temp>100.4&&temp+(fast?0.8:0.25)*Math.max(1,remaining)>=105)return pick(a,lab?"Antibiotics":"Lab Kit","Estimated heat risk across remaining actions");
+  if(poor&&remaining>=5&&a.contains("Sponge"))return out("Sponge","Reduce skill-fail risk on long plan");
+  if(dirty&&n==0&&remaining>=5&&!t.contains("absolutely filthy")&&a.contains("Antiseptic"))return out("Antiseptic","Prepare longer objective");
+  // Respect the actual visible unlock; do not invent a usable button on the current frame.
+  boolean hasUnlock=unlocked||ready;
+  if(c.fix()&&!fixed&&n>=Math.max(c.depth(),tough?2:0)&&!hasUnlock){
+   return out("Reading Fix it","At documented depth but no observed objective button");
+  }
+  if(tough&&n<2)hasUnlock=false;
+  Set<String> first=new HashSet<>(a);
+  if(!asleep)first.remove("Scalpel");
+  if(st.equals("near coma")||asleep)first.remove("Anesthetic");
+  if(green&&!ready&&s==0&&!(tough&&b>0)&&!c.name().equals("Nose Job"))first.remove("Scalpel");
+  State start=new State(n,b,s,fixed,hasUnlock,opened,asleep);
+  List<String> route=plan(start,c,tough,first);
+  if(!route.isEmpty())return out(route.get(0),c.name()+": "+String.join(" > ",route.subList(0,Math.min(4,route.size())))+(route.size()>4?" ...":""));
+  if(goal(start,c)){
+   if(bleed)return pick(a,"Stitches","Finish bleeding objective");
+   if(temp>100.4)return pick(a,lab?"Antibiotics":"Lab Kit","Finish temperature objective");
+   return out("Check completion","All observed objectives satisfied");
+  }
+  return out("Reading objective tools","No legal structural route from observed game state");
+ }
+ public static void main(String[]args){
+  int tests=0;Set<String> tools=new HashSet<>();for(GameKnowledge.Tool t:GameKnowledge.TOOLS)tools.add(t.name());
+  for(GameKnowledge.Case c:GameKnowledge.CASES){
+   if(c.flu())continue;
+   for(boolean tough:new boolean[]{false,true}){
+    int b=Math.max(0,c.broken()),s=Math.max(0,c.shattered());
+    State st=new State(0,b,s,false,c.fix()&&c.depth()==0&&!tough,false,false);
+    List<String> p=plan(st,c,tough,tools);
+    if(p.isEmpty()&&!goal(st,c))throw new AssertionError("No route "+c.name()+" tough="+tough);
+    for(String action:p){
+     Edge chosen=null;for(Edge e:edges(st,c,tough))if(e.tool.equals(action)){chosen=e;break;}
+     if(chosen==null)throw new AssertionError("Illegal edge "+action);
+     st=chosen.next;
+    }
+    if(!goal(st,c))throw new AssertionError("Unfinished route "+c.name());
+    tests++;
+   }
+  }
+  KnowledgePlanner k=new KnowledgePlanner();
+  String t="\nSponge Anesthetic Stitches Scalpel Ultrasound Antiseptic Lab Kit Transfusion Splint Pins Antibiotics";
+  String leg="Diagnosis: Broken Leg\nPulse: Strong Status: ";
+  String common="\nTemp: 98.6 Operation site: Clean\n";
+  eq(k.next(leg+"Awake"+common+"Incisions: 0\nBones: 0 broken, 1 shattered"+t,true),"Anesthetic");
+  eq(k.next(leg+"Unconscious"+common+"Incisions: 0\nBones: 0 broken, 1 shattered"+t,true),"Scalpel");
+  eq(k.next(leg+"Unconscious"+common+"Incisions: 1\nBones: 0 broken, 1 shattered"+t,true),"Pins");
+  eq(k.next(leg+"Unconscious"+common+"Incisions: 1\nBones: 1 broken, 0 shattered"+t,true),"Splint","Stitches");
+  eq(k.next(leg+"Awake"+common+"Incisions: 0\nBones: 1 broken, 0 shattered"+t,true),"Splint");
+  k.reset();
+  String brain="Diagnosis: Brain Tumor\nPulse: Strong Status: ";
+  eq(k.next(brain+"Coming to"+common+"Incisions: 4\nYou fixed the brain tumor! Now close the patient up."+t,true),"Anesthetic");
+  eq(k.next(brain+"Unconscious"+common+"Incisions: 4"+t,true),"Stitches");
+  eq(k.next(brain+"Unconscious\nTemp: 105 Operation site: Clean\nIncisions: 3"+t,true),"Antibiotics");
+  k.reset();
+  eq(k.next("Diagnosis: Turtle Flu\nPulse: Strong Status: Awake\nIncisions: 0\nAntibio...\nSponge",false),"Antibiotics");
+  System.out.println(tests+" complete deterministic game-plan simulations and 9 observation assertions passed");
+ }
+ static void eq(String got,String... want){if(!Arrays.asList(want).contains(got))throw new AssertionError("Expected "+Arrays.toString(want)+" got "+got);}
+}
