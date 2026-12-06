@@ -6,8 +6,9 @@ import java.util.*;
 public final class KnowledgePlanner {
  private GameKnowledge.Case known;
  private boolean fixed,unlocked,opened,lab,opening;
+ private int lastBroken=-1,lastShattered=-1,absentBones=0;
  private String why="";
- public void reset(){known=null;fixed=unlocked=opened=lab=opening=false;why="";}
+ public void reset(){known=null;fixed=unlocked=opened=lab=opening=false;lastBroken=lastShattered=-1;absentBones=0;why="";}
  public String reason(){return why;}
  private String out(String action,String reason){why=reason;return action;}
  private String pick(Set<String>a,String action,String reason){return out(a.contains(action)?action:"Find "+action,reason);}
@@ -15,17 +16,18 @@ public final class KnowledgePlanner {
  private record Node(State state,double cost,List<String> path){}
  private record Edge(String tool,State next,double cost){}
  static boolean goal(State x,GameKnowledge.Case c){
-  return x.n==0&&x.b==0&&x.s==0&&(!c.fix()||x.fixed)&&(!c.name().equals("Nose Job")||x.opened);
+  return x.n==0&&x.b==0&&x.s==0&&(!c.fix()||x.fixed)&&(!(c.name().equals("Nose Job")||c.name().equals("Broken Everything"))||x.opened);
  }
  static List<Edge> edges(State x,GameKnowledge.Case c,boolean tough){
   List<Edge> e=new ArrayList<>();
   int gate=tough?2:1;
-  int depth=c.fix()?Math.max(c.depth(),tough?2:0):c.name().equals("Nose Job")?c.depth():0;
+  boolean depthOnly=c.name().equals("Broken Everything")||c.name().equals("Nose Job");
+  int depth=c.fix()?Math.max(c.depth(),tough?2:0):depthOnly?Math.max(c.depth(),tough?2:0):0;
   int target=Math.max(!x.fixed&&c.fix()&&!x.unlocked?depth:0,x.s>0?gate:0);
   if(tough&&x.b>0)target=Math.max(target,2);
-  if(c.name().equals("Nose Job")&&!x.opened)target=Math.max(target,c.depth());
+  if(depthOnly&&!x.opened)target=Math.max(target,depth);
   boolean access=x.n>=gate;
-  if(x.n<target&&x.sleeping)e.add(new Edge("Scalpel",new State(x.n+1,x.b,x.s,x.fixed,x.unlocked||(c.fix()&&x.n+1>=depth),true,true),1.35));
+  if(x.n<target&&x.sleeping)e.add(new Edge("Scalpel",new State(x.n+1,x.b,x.s,x.fixed,x.unlocked||(c.fix()&&x.n+1>=depth),x.opened||!depthOnly||x.n+1>=depth,true),1.35));
   if(!x.sleeping&&x.n<target)e.add(new Edge("Anesthetic",new State(x.n,x.b,x.s,x.fixed,x.unlocked,x.opened,true),1));
   if(x.s>0&&access)e.add(new Edge("Pins",new State(x.n,x.b+1,x.s-1,x.fixed,x.unlocked,x.opened,x.sleeping),1));
   if(x.b>0&&(!tough||x.n>=2))e.add(new Edge("Splint",new State(x.n,x.b-1,x.s,x.fixed,x.unlocked,x.opened,x.sleeping),1));
@@ -72,8 +74,20 @@ public final class KnowledgePlanner {
   boolean fast=Engine.fast(t),rising=Engine.rising(t),poor=t.contains("hard to see")||t.contains("harder to see");
   boolean dirty=t.matches(".*operation site\\s*[:;]?\\s*(unclean|unsanitary|not sanitized).*");
   boolean asleep=st.equals("unconscious")||st.equals("unconsious")||st.equals("near coma");
-  if(n>0)opened=true;
+  if(n>0&&(c==null||!c.name().equals("Broken Everything")||n>=Math.max(c.depth(),tough?2:0)))opened=true;
+  // The simulator hides the entire bone row once both counts reach zero.
+  // Distinguish that transition from a visible but incomplete bone row.
+  boolean boneRow=t.matches(".*bones\\s*[:;].*")||b>=0||s>=0;
+  boolean panelComplete=n>=0&&!pulse.isEmpty()&&!st.isEmpty()&&!Double.isNaN(temp)&&a.size()>=5;
+  boolean splinted=t.contains("you splinted a broken bone")||t.contains("you splinted the broken bone");
+  if(boneRow){absentBones=0;if(b>=0)lastBroken=b;if(s>=0)lastShattered=s;}
+  else if(panelComplete){absentBones=Math.min(10,absentBones+1);}
+  else absentBones=0;
+  if(!boneRow&&panelComplete&&((splinted&&lastBroken==1&&lastShattered==0)||lastBroken==0&&lastShattered==0||splinted&&absentBones>=3&&lastBroken<0&&lastShattered<0)){
+   b=s=0;lastBroken=lastShattered=0;
+  }
   if(ready)unlocked=true;
+
   if(t.contains("now close the patient up")||TrainedPolicy.fixed(t)||t.contains("you fixed the"))fixed=true;
   if(t.contains("worms")&&(t.contains("escaped")||t.contains("escape back"))){fixed=false;unlocked=ready;}
   if(tough&&n<2&&!ready)unlocked=false;
@@ -93,6 +107,7 @@ public final class KnowledgePlanner {
    return out("Check completion","Flu temperature objective met");
   }
   if(n==0&&rapid)return pick(a,"Stitches","Interrupt: initial rapid bleeding");
+  if(c!=null&&c.name().equals("Broken Everything")&&ready&&!fixed)return pick(a,"Fix it","Visible optional objective button");
   if(c==null){
    // Opening symptoms narrow the plausible diagnoses, but do not invent a precise label.
    if((fast||rising&&temp>=100.4)&&!lab&&a.contains("Lab Kit"))return out("Lab Kit","Rapid fever clue before other diagnostic moves");
@@ -110,6 +125,12 @@ public final class KnowledgePlanner {
   if(n==0&&c.fix()&&c.depth()>0&&!fixed&&!unlocked&&st.equals("awake")&&(pulse.equals("strong")||pulse.equals("steady"))&&(b<0||s<0)&&!fast&&temp<100.4)
    return out("Anesthetic","Partial observation: known depth requires preparation regardless of bone count");
   if(n<0||n>20)return out("Reading incisions","Required structural field");
+  // A diagnosed open-depth objective has a legal first step independently of
+  // whether the full search has enough data to enumerate later actions.
+  if(n==0&&c.fix()&&c.depth()>0&&!fixed&&!unlocked&&st.equals("awake")&&
+     (pulse.equals("strong")||pulse.equals("steady"))&&!bleed&&!poor&&temp<=100.4&&
+     (!dirty||t.contains("you disinfected the operating site"))&&a.contains("Anesthetic"))
+   return out("Anesthetic","Prepare diagnosed open-depth objective");
   if(b<0){if(c.broken()==0&&c.shattered()==0)b=0;else return out("Reading bones","Bone count required");}
   if(s<0){if(c.shattered()==0)s=0;else if(b==0&&t.contains("no broken or shattered bones"))s=0;else return out("Reading bones","Shattered count required");}
   if(b>30||s>30)return out("Reading bones","Implausible OCR count");
@@ -122,7 +143,7 @@ public final class KnowledgePlanner {
   int remaining=Math.max(0,c.depth()-n)+n+b+2*s+(c.fix()&&!fixed?1:0);
   if(rising&&temp>100.4&&temp+(fast?0.8:0.25)*Math.max(1,remaining)>=105)return pick(a,lab?"Antibiotics":"Lab Kit","Estimated heat risk across remaining actions");
   if(poor&&remaining>=5&&a.contains("Sponge"))return out("Sponge","Reduce skill-fail risk on long plan");
-  if(dirty&&n==0&&remaining>=5&&!t.contains("absolutely filthy")&&a.contains("Antiseptic"))return out("Antiseptic","Prepare longer objective");
+  if(dirty&&n==0&&!asleep&&remaining>=5&&!t.contains("absolutely filthy")&&!t.contains("you disinfected the operating site")&&a.contains("Antiseptic"))return out("Antiseptic","Prepare longer objective");
   // Respect the actual visible unlock; do not invent a usable button on the current frame.
   boolean hasUnlock=unlocked||ready;
   if(c.fix()&&!fixed&&n>=Math.max(c.depth(),tough?2:0)&&!hasUnlock){
@@ -132,7 +153,8 @@ public final class KnowledgePlanner {
   Set<String> first=new HashSet<>(a);
   if(!asleep)first.remove("Scalpel");
   if(st.equals("near coma")||asleep)first.remove("Anesthetic");
-  if(green&&!ready&&s==0&&!(tough&&b>0)&&!c.name().equals("Nose Job"))first.remove("Scalpel");
+  // The visible incision color is advisory, not a reason to veto a known required depth.
+  if(green&&n>0&&n>=c.depth()&&!ready&&s==0&&!(tough&&b>0)&&!c.name().equals("Nose Job"))first.remove("Scalpel");
   State start=new State(n,b,s,fixed,hasUnlock,opened,asleep);
   List<String> route=plan(start,c,tough,first);
   if(!route.isEmpty())return out(route.get(0),c.name()+": "+String.join(" > ",route.subList(0,Math.min(4,route.size())))+(route.size()>4?" ...":""));
@@ -185,7 +207,18 @@ public final class KnowledgePlanner {
   eq(k.next("Diagnosis: Serious Trauma\nPulse: Strong Status: Awake\nTemp: 98.84 Operation site: Unsanitary\nIncisions: 0\nBones: 2 broken\nIt is becoming hard to see your work.\nYou scanned the patient. Diagnosis: Serious Trauma."+t,false),"Sponge");
   k.reset();
   eq(k.next("Diagnosis: Serious Trauma\nPulse: Strong Status: Awake\nTemp: 98.84 Operation site: Clean\nIncisions: 0\nBones: 2 broken"+t,false),"Anesthetic");
-  System.out.println(tests+" complete deterministic game-plan simulations and 13 observation assertions passed");
+  k.reset();
+  String screen="\nSponge Anesth... Stitches Scalpel Ultraso... Antisep...\nLab Kit Transfu... Splint";
+  eq(k.next("The patient is a hemophiliac.\nDiagnosis: Brain Tumor\nPulse: Strong Status: Awake\nTemp: 98.6 Operation site: Clean\nIncisions: 0\nYou disinfected the operating site."+screen,false),"Anesthetic");
+  k.reset();
+  String trauma="Diagnosis: Massive Trauma\nPulse: Steady Status: Unconscious\nTemp: 103.16 Operation site: Unclean\nIncisions: 3\n";
+  k.next(trauma+"Bones: 1 broken, 0 shattered\nYou fixed the massive trauma! Now close the patient up."+screen+"\nPins Clamp",true);
+  eq(k.next(trauma+"Patient is losing blood!\nPatient's fever is slowly rising.\nYou splinted a broken bone."+screen+"\nPins Clamp",true),"Lab Kit","Stitches");
+  k.reset();
+  String truck="Diagnosis: Broken Everything\nPulse: Strong Status: Unconscious\nTemp: 99 Operation site: Unsanitary\nIncisions: ";
+  eq(k.next(truck+"0\nBones: 0 broken, 4 shattered\nPatient's fever is slowly rising.\nYou gave the patient anesthetic."+screen,false),"Scalpel");
+  eq(k.next(truck+"1\nBones: 0 broken, 4 shattered"+screen+"\nPins",false),"Scalpel","Pins");
+  System.out.println(tests+" complete deterministic game-plan simulations and 17 observation assertions passed");
  }
  static void eq(String got,String... want){if(!Arrays.asList(want).contains(got))throw new AssertionError("Expected "+Arrays.toString(want)+" got "+got);}
 }
