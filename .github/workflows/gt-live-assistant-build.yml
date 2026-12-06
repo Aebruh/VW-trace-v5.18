@@ -1,7 +1,7 @@
-name: GT Live Assistant V16 Persistent Auto APK
+name: GT Live Assistant V17 Continuous Auto APK
 on:
   push:
-    branches: [gt-live-assistant-v16]
+    branches: [gt-live-assistant-v17]
     paths: ['GTLiveAssistant/**', '.github/workflows/gt-live-assistant-build.yml']
   workflow_dispatch:
 permissions:
@@ -26,7 +26,7 @@ jobs:
         working-directory: GTLiveAssistant
         run: |
           mkdir -p /tmp/gt-engine-test
-          javac -d /tmp/gt-engine-test app/src/main/java/com/gtlive/assistant/Engine.java app/src/main/java/com/gtlive/assistant/StableAdvice.java app/src/main/java/com/gtlive/assistant/TrainedPolicy.java app/src/main/java/com/gtlive/assistant/PanelLocator.java app/src/main/java/com/gtlive/assistant/ReasoningBrain.java app/src/main/java/com/gtlive/assistant/GameKnowledge.java app/src/main/java/com/gtlive/assistant/KnowledgePlanner.java app/src/main/java/com/gtlive/assistant/FieldRepair.java app/src/main/java/com/gtlive/assistant/TileGeometry.java app/src/main/java/com/gtlive/assistant/AutoGate.java
+          javac -d /tmp/gt-engine-test app/src/main/java/com/gtlive/assistant/Engine.java app/src/main/java/com/gtlive/assistant/StableAdvice.java app/src/main/java/com/gtlive/assistant/TrainedPolicy.java app/src/main/java/com/gtlive/assistant/PanelLocator.java app/src/main/java/com/gtlive/assistant/ReasoningBrain.java app/src/main/java/com/gtlive/assistant/GameKnowledge.java app/src/main/java/com/gtlive/assistant/KnowledgePlanner.java app/src/main/java/com/gtlive/assistant/FieldRepair.java app/src/main/java/com/gtlive/assistant/TileGeometry.java app/src/main/java/com/gtlive/assistant/AutoGate.java app/src/main/java/com/gtlive/assistant/IconMatcher.java
           java -cp /tmp/gt-engine-test com.gtlive.assistant.Engine
           java -cp /tmp/gt-engine-test com.gtlive.assistant.TrainedPolicy
           java -cp /tmp/gt-engine-test com.gtlive.assistant.PanelLocator
@@ -37,10 +37,11 @@ jobs:
           java -cp /tmp/gt-engine-test com.gtlive.assistant.StableAdvice
           java -cp /tmp/gt-engine-test com.gtlive.assistant.TileGeometry
           java -cp /tmp/gt-engine-test com.gtlive.assistant.AutoGate
+          java -cp /tmp/gt-engine-test com.gtlive.assistant.IconMatcher
       - run: gradle --no-daemon assembleDebug
         working-directory: GTLiveAssistant
       - uses: actions/upload-artifact@v4
         with:
-          name: GTLiveAssistant-V16-PersistentAuto-APK
+          name: GTLiveAssistant-V17-ContinuousAuto-APK
           path: GTLiveAssistant/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
