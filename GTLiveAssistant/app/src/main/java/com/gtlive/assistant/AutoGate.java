@@ -2,22 +2,27 @@ package com.gtlive.assistant;
 /** Requires consistent target and observed progress before dispatching another tap. */
 public final class AutoGate {
  private String pending="",lastState="",pendingState="";
- private long sentAt=0;private float px,py;private int votes=0;
- public void reset(){pending=lastState=pendingState="";sentAt=0;votes=0;}
- public boolean timedOut(long now){return sentAt>0&&now-sentAt>3500;}
+ private long sentAt=0;private float px,py;private int votes=0,repeats=0;private boolean waiting=false;private String lastAction="";
+ public void reset(){pending=lastState=pendingState="";sentAt=0;votes=0;repeats=0;waiting=false;lastAction="";}
+ public boolean timedOut(long now){return waiting&&sentAt>0&&now-sentAt>3500;}
  public boolean offer(String action,String state,float x,float y,long now){
-  if(action.isEmpty()||state.isEmpty()||state.equals(lastState)||sentAt>0&&now-sentAt<350){pending="";votes=0;return false;}
-  if(!action.equals(pending)||!state.equals(pendingState)||Math.abs(x-px)>16||Math.abs(y-py)>16){pending=action;pendingState=state;px=x;py=y;votes=1;return false;}
+  if(action.isEmpty()||state.isEmpty()||sentAt>0&&now-sentAt<350){invalidate();return false;}
+  boolean unchanged=state.equals(lastState);
+  // A visible diagnostic or fix button may be re-tapped once after a likely
+  // missed gesture. Never endlessly spend tools on an unchanged observation.
+  boolean retry=unchanged&&action.equals(lastAction)&&(action.equals("Fix it")||action.equals("Ultrasound"))&&repeats==0&&now-sentAt>=1800;
+  if(unchanged&&!retry){invalidate();return false;}
+  if(!action.equals(pending)||Math.abs(x-px)>16||Math.abs(y-py)>16){pending=action;pendingState=state;px=x;py=y;votes=1;return false;}
   if(++votes<2)return false;
-  lastState=state;sentAt=now;pending="";votes=0;return true;
+  repeats=retry?repeats+1:0;lastState=state;lastAction=action;sentAt=now;waiting=true;pending="";votes=0;return true;
  }
  public void invalidate(){pending="";votes=0;}
- public void progress(String observed){if(sentAt>0&&!observed.isEmpty()&&!observed.equals(lastState))sentAt=0;}
- public void rejected(){lastState="";sentAt=0;invalidate();}
+ public void progress(String observed){if(sentAt>0&&!observed.isEmpty()&&!observed.equals(lastState))waiting=false;}
+ public void rejected(){lastState="";sentAt=0;repeats=0;waiting=false;invalidate();}
  public static String fingerprint(String raw){
   String t=Engine.flat(FieldRepair.normalize(raw));
   String p=Engine.pulse(t),s=Engine.status(t),n=Engine.inc(t),temp=Engine.temp(t);
-  if(p.isEmpty()||s.isEmpty()||n.isEmpty()||temp.isEmpty())return "";
+  if(n.isEmpty()&&(p.isEmpty()||s.isEmpty())||p.isEmpty()&&s.isEmpty()&&temp.isEmpty())return "";
   String b=Engine.get(t,"(\\d+)\\s+broken"),sh=Engine.get(t,"(\\d+)\\s+shattered");
   String feedback=Engine.get(t,"((?:you\\s+(?:made|mopped|stitched|splinted|scanned|sanitized|disinfected|used|fixed|pinned|gave|applied|failed|performed)|the patient falls into)[^.]{0,90})");
   String site=Engine.get(t,"operation site\\s*[:;]?\\s*(unsanitary|unclean|not sanitized|clean)");
@@ -25,7 +30,8 @@ public final class AutoGate {
   // Include stock only when the OCR associates a count with an actual tool.
   StringBuilder stock=new StringBuilder();
   for(String tool:tools){String count=Engine.get(t,Engine.label(tool)+"\\s*(\\d{1,3})(?!\\d)");if(!count.isEmpty())stock.append(tool).append(count).append(';');}
-  return p+"|"+s+"|"+n+"|"+temp+"|"+b+"|"+sh+"|"+site+"|"+feedback+"|"+tools+"|"+stock;
+  String diagnosis=GameKnowledge.identify(t)==null?"unknown":GameKnowledge.identify(t).name();
+  return diagnosis+"|"+p+"|"+s+"|"+n+"|"+temp+"|"+b+"|"+sh+"|"+site+"|"+feedback+"|"+tools+"|"+stock;
  }
  public static void main(String[]args){
   AutoGate g=new AutoGate();
@@ -37,6 +43,10 @@ public final class AutoGate {
   g.reset();g.offer("Fix it","a",100,100,7000);g.offer("Fix it","a",100,100,7100);g.progress("b");if(g.timedOut(12000))throw new AssertionError("observed progress must clear timeout");
   if(g.offer("Stitches","b",100,100,12000)||!g.offer("Stitches","b",100,100,12100))throw new AssertionError("resume after delayed response");
   g.rejected();if(g.offer("Stitches","b",100,100,13000)||!g.offer("Stitches","b",100,100,13100))throw new AssertionError("retry rejected dispatch");
-  System.out.println("8 tap-gate behavior checks passed");
+  g.reset();g.offer("Fix it","x",100,100,14000);if(!g.offer("Fix it","x",100,100,14100))throw new AssertionError("initial fix");
+  if(g.offer("Fix it","x",100,100,16000)||!g.offer("Fix it","x",100,100,16100))throw new AssertionError("one retry");
+  if(g.offer("Fix it","x",100,100,19000)||g.offer("Fix it","x",100,100,19100))throw new AssertionError("bounded retry");
+  g.reset();if(g.offer("Ultrasound","ocrA",100,100,20000)||!g.offer("Ultrasound","ocrB",100,100,20100))throw new AssertionError("same target across noisy fields");
+  System.out.println("12 tap-gate behavior checks passed");
  }
 }
