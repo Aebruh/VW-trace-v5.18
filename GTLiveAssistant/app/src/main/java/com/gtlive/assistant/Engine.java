@@ -12,6 +12,13 @@ public final class Engine {
  static String label(String s){return "(?<![a-z])"+s.toLowerCase(Locale.ROOT).replace(" ","\\s+")+"[!?.]?(?![a-z])";}
  static Set<String> available(String raw){
   Set<String> out=new HashSet<>();
+  if(raw.toLowerCase(Locale.ROOT).contains("growpedia panel")){
+   for(String line:norm(raw).split("\\n"))if(line.startsWith("growpedia enabled:")){
+    String enabled=line.substring("growpedia enabled:".length());
+    for(String tool:TOOLS)if(Pattern.compile(label(tool)).matcher(enabled).find())out.add(tool);
+   }
+   return out;
+  }
   for(String line:norm(raw).split("\\n")){
    // Expand unambiguous clipped labels in the game tool row only.
    String clipped=line.trim().replaceAll("[.\\u2026]+","").trim();
