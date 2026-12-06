@@ -7,8 +7,9 @@ public final class KnowledgePlanner {
  private GameKnowledge.Case known;
  private boolean fixed,unlocked,opened,lab,opening;
  private int lastBroken=-1,lastShattered=-1,absentBones=0;
+ private boolean sawBoneRepair=false,wasUndiagnosed=false;
  private String why="";
- public void reset(){known=null;fixed=unlocked=opened=lab=opening=false;lastBroken=lastShattered=-1;absentBones=0;why="";}
+ public void reset(){known=null;fixed=unlocked=opened=lab=opening=false;lastBroken=lastShattered=-1;absentBones=0;sawBoneRepair=wasUndiagnosed=false;why="";}
  public String reason(){return why;}
  private String out(String action,String reason){why=reason;return action;}
  private String pick(Set<String>a,String action,String reason){return out(a.contains(action)?action:"Find "+action,reason);}
@@ -62,9 +63,12 @@ public final class KnowledgePlanner {
   if(end){reset();return out("Case ended","Result detected");}
   boolean prepped=t.contains("patient is prepped for surgery");
   if(prepped&&!opening)reset();opening=prepped;
-  GameKnowledge.Case c=GameKnowledge.identify(t);
+  boolean undiagnosed=t.contains("not been diagnosed")||t.contains("undiagnosed")||t.contains("diagnosis: unknown");
+  if(undiagnosed&&!wasUndiagnosed&&known!=null){reset();opening=prepped;}
+  wasUndiagnosed=undiagnosed;
+  GameKnowledge.Case c=undiagnosed?null:GameKnowledge.identify(t);
   if(c!=null&&known!=null&&c!=known){reset();opening=prepped;}
-  if(c!=null)known=c;c=known;
+  if(c!=null)known=c;c=undiagnosed?null:known;
   String st=Engine.status(t),pulse=Engine.pulse(t),ts=Engine.temp(t),ns=Engine.inc(t);
   int n=ns.isEmpty()?-1:Integer.parseInt(ns);
   double temp=ts.isEmpty()?Double.NaN:Double.parseDouble(ts);
@@ -80,10 +84,17 @@ public final class KnowledgePlanner {
   boolean boneRow=t.matches(".*bones\\s*[:;].*")||b>=0||s>=0;
   boolean panelComplete=n>=0&&!pulse.isEmpty()&&!st.isEmpty()&&!Double.isNaN(temp)&&a.size()>=5;
   boolean splinted=t.contains("you splinted a broken bone")||t.contains("you splinted the broken bone");
+  if(splinted)sawBoneRepair=true;
   if(boneRow){absentBones=0;if(b>=0)lastBroken=b;if(s>=0)lastShattered=s;}
   else if(panelComplete){absentBones=Math.min(10,absentBones+1);}
   else absentBones=0;
   if(!boneRow&&panelComplete&&((splinted&&lastBroken==1&&lastShattered==0)||lastBroken==0&&lastShattered==0||splinted&&absentBones>=3&&lastBroken<0&&lastShattered<0)){
+   b=s=0;lastBroken=lastShattered=0;
+  }
+  // A missing complete row differs from a partially recognized count. In
+  // MiwaMiwa, once repairs have been observed, repeated complete panel reads
+  // with the bone row absent support the zero-count interpretation.
+  if(!boneRow&&panelComplete&&absentBones>=4&&sawBoneRepair&&t.contains("miwamiwa")&&t.contains("give up")&&n>=0){
    b=s=0;lastBroken=lastShattered=0;
   }
   if(ready)unlocked=true;
@@ -152,6 +163,9 @@ public final class KnowledgePlanner {
    if(s==0&&n>0&&asleep&&(fixed||!c.fix())&&a.contains("Stitches")&&(!tough||b==0))
     return out("Stitches","Partial observation: no shattered bones, close access");
   }
+  // A high fever remains a valid objective even when a bone count is missing.
+  if((b<0||s<0)&&temp>=102.5&&rising&&a.contains(lab?"Antibiotics":"Lab Kit"))
+   return out(lab?"Antibiotics":"Lab Kit","Partial observation: reduce high fever while recovering counts");
   if(b<0){if(c.broken()==0&&c.shattered()==0)b=0;else return out("Reading bones","Bone count required");}
   if(s<0){if(c.shattered()==0)s=0;else if(b==0&&t.contains("no broken or shattered bones"))s=0;else return out("Reading bones","Shattered count required");}
   if(b>30||s>30)return out("Reading bones","Implausible OCR count");
@@ -247,7 +261,15 @@ public final class KnowledgePlanner {
   eq(k.next("Diagnosis: Serious Trauma\nPulse: Strong Status: Unconscious\nTemp: 99 Operation site: Unsanitary\nIncisions: 0\nBones: 2 broken, unreadable\nYou gave the patient anesthetic."+missing,false),"Scalpel");
   eq(k.next("Diagnosis: Serious Trauma\nPulse: Strong Status: Unconscious\nTemp: 99.2 Operation site: Unsanitary\nIncisions: 1\nBones: unreadable"+missing,false),"Scalpel");
   eq(k.next("Diagnosis: Serious Trauma\nPulse: Strong Status: Unconscious\nTemp: 99.4 Operation site: Unsanitary\nIncisions: 2\nBones: unreadable"+missing+"\nFix it",true),"Fix it");
-  System.out.println(tests+" complete deterministic game-plan simulations and 22 observation assertions passed");
+  k.reset();
+  k.next("Diagnosis: Serious Trauma\nPulse: Strong Status: Awake\nTemp: 98.6 Operation site: Clean\nIncisions: 0\nBones: 2 broken, 1 shattered"+t,false);
+  eq(k.next("The patient has not been diagnosed.\nPulse: Strong Status: Unconscious\nTemp: 99.32 Operation site: Unsanitary\nIncisions: 2\nYou made an incision."+t,false),"Ultrasound");
+  k.reset();
+  k.next("MiwaMiwa\nDiagnosis: Broken Everything\nPulse: Strong Status: Unconscious\nTemp: 99 Operation site: Clean\nIncisions: 2\nBones: 2 broken, 0 shattered\nYou splinted a broken bone."+t+"\nGive up!",true);
+  String gone="MiwaMiwa\nDiagnosis: Broken Everything\nPulse: Strong Status: Unconscious\nTemp: 99 Operation site: Clean\nIncisions: 2\nYou mopped up the operating site."+t+"\nGive up!";
+  for(int i=0;i<3;i++)eq(k.next(gone,true),"Reading bones");
+  eq(k.next(gone,true),"Stitches");
+  System.out.println(tests+" complete deterministic game-plan simulations and 27 observation assertions passed");
  }
  static void eq(String got,String... want){if(!Arrays.asList(want).contains(got))throw new AssertionError("Expected "+Arrays.toString(want)+" got "+got);}
 }
