@@ -1,7 +1,7 @@
 package com.gtlive.assistant;
 import android.app.*;import android.content.*;import android.content.pm.ServiceInfo;import android.graphics.*;import android.hardware.display.*;import android.media.*;import android.media.projection.*;import android.os.*;import android.view.*;import android.widget.*;import com.google.mlkit.vision.common.InputImage;import com.google.mlkit.vision.text.*;import com.google.mlkit.vision.text.latin.TextRecognizerOptions;import java.nio.ByteBuffer;import java.util.concurrent.atomic.AtomicBoolean;
 public class CaptureService extends Service {
- HandlerThread worker;Handler bg,main;MediaProjection projection;VirtualDisplay display;ImageReader reader;TextRecognizer recognizer;WindowManager wm;TextView overlay;int[] crop={0,0,100,100};AtomicBoolean busy=new AtomicBoolean();volatile boolean stopped;long lastStart;long previousHash;boolean hasHash;int width,height,dpi;volatile int generation;final StableAdvice stability=new StableAdvice();int[] panel=null;int misses=0;int recognitionRetries=0;long lastLocate=0;boolean autoLayout=true;boolean explain=false; volatile boolean cropRequested=false,editing=false; CropEditor editor; Bitmap preview;
+ HandlerThread worker;Handler bg,main;MediaProjection projection;VirtualDisplay display;ImageReader reader;TextRecognizer recognizer;WindowManager wm;TextView overlay;int[] crop={0,0,100,100};AtomicBoolean busy=new AtomicBoolean();volatile boolean stopped;long lastStart;long previousHash;boolean hasHash;int width,height,dpi;volatile int generation;final StableAdvice stability=new StableAdvice();int[] panel=null;int misses=0;volatile int recognitionRetries=0;volatile boolean autoRecovering=false;long lastLocate=0;boolean autoLayout=true;boolean explain=false; volatile boolean cropRequested=false,editing=false; CropEditor editor; Bitmap preview;
  TextView autoButton;volatile boolean autoEnabled=false;volatile int autoToken=0;AutoTapService.Session autoSession;final AutoGate gate=new AutoGate();long autoUnresolved=0;boolean gesturePending=false;
  @Override public IBinder onBind(Intent i){return null;}
  @Override public int onStartCommand(Intent i,int flags,int id){if(i==null||"stop".equals(i.getAction())){stopSelf();return START_NOT_STICKY;}if(projection!=null){if("crop".equals(i.getAction()))requestCrop();return START_NOT_STICKY;}
@@ -34,7 +34,7 @@ public class CaptureService extends Service {
  final int retry=recognitionRetries;
  final Bitmap source=retry>0&&ow<1100?Bitmap.createScaledBitmap(out,Math.min(1500,ow*2),Math.max(1,(int)((long)oh*Math.min(1500,ow*2)/ow)),true):out;
  final Bitmap input=retry%3==1?enhance(source,false):retry%3==2?enhance(source,true):source;
- recognizer.process(InputImage.fromBitmap(input,0)).addOnCompleteListener(command->bg.post(command),task->{try{if(!stopped&&gen==generation){String answer="OCR failed";if(task.isSuccessful()){Text result=task.getResult();String raw=LayoutReader.read(result);String flat=Engine.flat(raw);boolean valid=!Engine.pulse(flat).isEmpty()&&!Engine.status(flat).isEmpty()&&!Engine.inc(flat).isEmpty(); boolean urgentPartial=(flat.contains("incisions")||flat.contains("patient")||flat.contains("give up"))&&Engine.available(raw).size()>=2&&(Engine.pulse(flat).equals("extremely weak")||Engine.status(flat).equals("heart stopped"));boolean partialGame=Engine.available(raw).size()>=2&&(flat.contains("diagnosis:")||flat.contains("patient"))&&(flat.contains("incisions")||flat.contains("pulse")||flat.contains("status"));if(valid||urgentPartial||partialGame){misses=0;answer=stability.next(raw,greenIncision(result,source),SystemClock.elapsedRealtime());if(autoEnabled&&token==autoToken)observeAuto(result,source,raw,answer,frameX,frameY,frameW,frameH,screenW,screenH,token,now);}else if(flat.contains("surgery failed")||flat.contains("surgery successful")||flat.contains("surgery complete")){stability.reset();misses=0;answer="Case ended";if(autoEnabled)main.post(()->disableAuto("Case ended"));}else{misses++;if(misses>=12)stability.reset();else stability.resetDisplay();answer="Locating panel";if(autoEnabled)main.post(()->unresolvedAuto("Panel not found",token));}}boolean stalled=answer.startsWith("Reading")||answer.startsWith("Find ")||answer.equals("Locating panel")||answer.equals("OCR failed")||answer.equals("Check completion");recognitionRetries=stalled?Math.min(999,recognitionRetries+1):0;if(stalled&&recognitionRetries>=6)answer="Unresolved: "+answer;publish(answer+" · "+(SystemClock.elapsedRealtime()-now)+"ms"+(explain&&!stability.reason().isEmpty()?" | "+stability.reason():""));}}finally{if(input!=source)input.recycle();if(source!=out)source.recycle();out.recycle();busy.set(false);}});
+ recognizer.process(InputImage.fromBitmap(input,0)).addOnCompleteListener(command->bg.post(command),task->{try{if(!stopped&&gen==generation){String answer="OCR failed";if(task.isSuccessful()){Text result=task.getResult();String raw=LayoutReader.read(result);String flat=Engine.flat(raw);boolean valid=!Engine.pulse(flat).isEmpty()&&!Engine.status(flat).isEmpty()&&!Engine.inc(flat).isEmpty(); boolean urgentPartial=(flat.contains("incisions")||flat.contains("patient")||flat.contains("give up"))&&Engine.available(raw).size()>=2&&(Engine.pulse(flat).equals("extremely weak")||Engine.status(flat).equals("heart stopped"));boolean partialGame=Engine.available(raw).size()>=2&&(flat.contains("diagnosis:")||flat.contains("patient"))&&(flat.contains("incisions")||flat.contains("pulse")||flat.contains("status"));if(valid||urgentPartial||partialGame){misses=0;answer=stability.next(raw,greenIncision(result,source),SystemClock.elapsedRealtime());if(autoEnabled&&token==autoToken)observeAuto(result,source,raw,answer,frameX,frameY,frameW,frameH,screenW,screenH,token,now);}else if(flat.contains("surgery failed")||flat.contains("surgery successful")||flat.contains("surgery complete")){stability.reset();misses=0;answer="Case ended";if(autoEnabled)main.post(()->disableAuto("Case ended"));}else{misses++;if(misses>=12)stability.reset();else stability.resetDisplay();answer="Locating panel";if(autoEnabled)main.post(()->unresolvedAuto("Panel not found",token));}}if(autoEnabled&&answer.equals("OCR failed"))main.post(()->unresolvedAuto("OCR failed",token));boolean stalled=answer.startsWith("Reading")||answer.startsWith("Find ")||answer.equals("Locating panel")||answer.equals("OCR failed")||answer.equals("Check completion");recognitionRetries=stalled||autoEnabled&&autoRecovering?Math.min(999,recognitionRetries+1):0;if(stalled&&recognitionRetries>=6)answer=(autoEnabled?"Recovering: ":"Unresolved: ")+answer;publish(answer+" · "+(SystemClock.elapsedRealtime()-now)+"ms"+(explain&&!stability.reason().isEmpty()?" | "+stability.reason():""));}}finally{if(input!=source)input.recycle();if(source!=out)source.recycle();out.recycle();busy.set(false);}});
  }catch(Exception e){busy.set(false);hasHash=false;if(editor==null)editing=false;publish("Check capture / OCR");}}
 
  void createAutoButton(){
@@ -58,11 +58,11 @@ public class CaptureService extends Service {
   if(session==null){Toast.makeText(this,"Open the surgery game before enabling Auto",Toast.LENGTH_SHORT).show();return;}
   android.graphics.Point size=new android.graphics.Point();wm.getDefaultDisplay().getRealSize(size);
   if(width!=size.x||height!=size.y){Toast.makeText(this,"Restart capture and choose entire screen for Auto",Toast.LENGTH_LONG).show();return;}
-  autoToken++;autoSession=session;gate.reset();autoUnresolved=0;gesturePending=false;autoEnabled=true;
+  autoToken++;autoSession=session;gate.reset();autoUnresolved=0;gesturePending=false;autoRecovering=false;autoEnabled=true;
   autoButton.setText("Auto ON");autoButton.setBackgroundColor(0xff146c43);publish("Auto enabled — finding game tool");
  }
  void disableAuto(String why){
-  boolean was=autoEnabled;autoEnabled=false;autoToken++;autoSession=null;gate.reset();gesturePending=false;autoUnresolved=0;
+  boolean was=autoEnabled;autoEnabled=false;autoToken++;autoSession=null;gate.reset();gesturePending=false;autoUnresolved=0;autoRecovering=false;
   if(autoButton!=null){autoButton.setText("Auto OFF");autoButton.setBackgroundColor(0xff424b57);}
   if(was&&!why.isEmpty())Toast.makeText(this,why,Toast.LENGTH_SHORT).show();
  }
@@ -72,13 +72,15 @@ public class CaptureService extends Service {
   if(service==null||!service.same(autoSession)){disableAuto("Auto stopped: active window changed");return;}
   gate.invalidate();
   long now=SystemClock.elapsedRealtime();if(autoUnresolved==0)autoUnresolved=now;
-  if(now-autoUnresolved>3500||gate.timedOut(now))disableAuto("Auto stopped: "+why);
+  autoRecovering=true;autoButton.setText("Auto RETRY");autoButton.setBackgroundColor(0xff986b18);
+  // Keep the opt-in session armed. A timeout is not permission to repeat an unverified tap.
+  if(now-autoUnresolved>3500||gate.timedOut(now))publish("Recovering: "+why);
  }
  void observeAuto(Text result,Bitmap image,String raw,String action,int x,int y,int cw,int ch,int sw,int sh,int token,long frameTime){
   if(action.equals("Case ended")){main.post(()->{if(token==autoToken)disableAuto("Case ended");});return;}
   String fingerprint=AutoGate.fingerprint(raw);
   if(!Engine.available(raw).contains(action)||fingerprint.isEmpty()){
-   main.post(()->{if(action.equals("Confirming")){if(autoEnabled&&token==autoToken&&gate.timedOut(SystemClock.elapsedRealtime()))disableAuto("Auto stopped: no verified game response");}else unresolvedAuto(action,token);});
+   main.post(()->{if(action.equals("Confirming")){if(autoEnabled&&token==autoToken&&gate.timedOut(SystemClock.elapsedRealtime()))unresolvedAuto("Waiting for verified game response",token);}else unresolvedAuto(action,token);});
    return;
   }
   android.graphics.PointF loc=ToolTarget.locate(result,image,action);
@@ -91,16 +93,17 @@ public class CaptureService extends Service {
    android.graphics.Point size=new android.graphics.Point();wm.getDefaultDisplay().getRealSize(size);
    if(sw!=size.x||sh!=size.y||sw!=width||sh!=height){disableAuto("Auto stopped: capture coordinates changed");return;}
    long now=SystemClock.elapsedRealtime();if(now-frameTime>900)return;
-   if(gate.timedOut(now)){disableAuto("Auto stopped: no verified game response");return;}
+   gate.progress(fingerprint);
+   if(gate.timedOut(now)){unresolvedAuto("Waiting for verified game response",token);return;}
    int[] ab=new int[2];autoButton.getLocationOnScreen(ab);
    if(new Rect(ab[0],ab[1],ab[0]+autoButton.getWidth(),ab[1]+autoButton.getHeight()).contains((int)tx,(int)ty)){disableAuto("Move Auto button away from tool");return;}
    int[] ob=new int[2];overlay.getLocationOnScreen(ob);
    if(new Rect(ob[0],ob[1],ob[0]+overlay.getWidth(),ob[1]+overlay.getHeight()).contains((int)tx,(int)ty)){disableAuto("Overlay covers tool");return;}
-   autoUnresolved=0;
+   autoUnresolved=0;autoRecovering=false;autoButton.setText("Auto ON");autoButton.setBackgroundColor(0xff146c43);
    if(gesturePending||!gate.offer(action,fingerprint,tx,ty,now))return;
    gesturePending=true;
-   boolean accepted=service.tap(autoSession,new PointF(tx,ty),new Rect(x,y,x+cw,y+ch),ok->{if(token!=autoToken)return;gesturePending=false;if(!ok)disableAuto("Auto gesture cancelled");});
-   if(!accepted){gesturePending=false;disableAuto("Auto gesture not accepted");}
+   boolean accepted=service.tap(autoSession,new PointF(tx,ty),new Rect(x,y,x+cw,y+ch),ok->{if(token!=autoToken)return;gesturePending=false;if(!ok)unresolvedAuto("Gesture cancelled; verify state",token);});
+   if(!accepted){gesturePending=false;gate.rejected();unresolvedAuto("Gesture not accepted; retrying",token);}
   });
  }
  // Different exposure views preserve red/green game text against blue panels.
