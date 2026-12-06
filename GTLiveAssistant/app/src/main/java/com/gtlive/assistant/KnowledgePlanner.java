@@ -11,11 +11,19 @@ public final class KnowledgePlanner {
  private String why="";
  public void reset(){known=null;fixed=unlocked=opened=lab=opening=false;lastBroken=lastShattered=-1;absentBones=0;sawBoneRepair=wasUndiagnosed=false;why="";}
  public String reason(){return why;}
+ record Context(GameKnowledge.Case diagnosis,boolean fixed,boolean unlocked,boolean opened,boolean lab,int broken,int shattered){}
+ Context context(){return new Context(known,fixed,unlocked,opened,lab,lastBroken,lastShattered);}
+ static double routeCost(List<String> route){double v=0;for(String a:route)v+=a.equals("Scalpel")?1.35:a.equals("Fix it")?.25:1;return v;}
+ static Map<String,Double> alternatives(State start,GameKnowledge.Case c,boolean tough,Set<String> first){
+  Map<String,Double> result=new HashMap<>();Set<String> all=new HashSet<>(Arrays.asList(Engine.TOOLS));
+  for(Edge e:edges(start,c,tough)){if(!first.contains(e.tool))continue;List<String> rest=plan(e.next,c,tough,all);if(goal(e.next,c)||!rest.isEmpty())result.merge(e.tool,e.cost+routeCost(rest),Math::min);}
+  return result;
+ }
  private String out(String action,String reason){why=reason;return action;}
  private String pick(Set<String>a,String action,String reason){return out(a.contains(action)?action:"Find "+action,reason);}
- private record State(int n,int b,int s,boolean fixed,boolean unlocked,boolean opened,boolean sleeping){}
+ record State(int n,int b,int s,boolean fixed,boolean unlocked,boolean opened,boolean sleeping){}
  private record Node(State state,double cost,List<String> path){}
- private record Edge(String tool,State next,double cost){}
+ record Edge(String tool,State next,double cost){}
  static boolean goal(State x,GameKnowledge.Case c){
   return x.n==0&&x.b==0&&x.s==0&&(!c.fix()||x.fixed)&&(!(c.name().equals("Nose Job")||c.name().equals("Broken Everything"))||x.opened);
  }
