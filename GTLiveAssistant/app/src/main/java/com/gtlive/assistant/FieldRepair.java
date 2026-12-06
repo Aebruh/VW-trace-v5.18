@@ -4,9 +4,9 @@ import java.util.regex.*;
 public final class FieldRepair {
  static String normalize(String raw){
   String t=raw.replace('\u00a0',' ').replace('\u200b',' ').replace('：',':');
-  t=t.replaceAll("(?i)\\bp[uü]l[s5][e3]\\b","Pulse")
+  t=t.replaceAll("(?i)\\bp[uü]l\\s*[s5][e3]\\b","Pulse")
      .replaceAll("(?i)\\bstat[uü][s5]\\b","Status")
-     .replaceAll("(?i)\\b(?:inc[i1l]s[i1l][o0]ns|incis\\s+ions)\\b","Incisions")
+     .replaceAll("(?i)\\b(?:inc[i1l]s[i1l][o0]ns|incis\\s+ions|incisi\\s+ons)\\b","Incisions")
      .replaceAll("(?i)\\b(?:shatt\\s+ered|shat\\s+tered|shatlered|shaltered|shattercd|shatterecl)\\b","shattered")
      .replaceAll("(?i)\\b(?:br[o0]ken|bro\\s+ken)\\b","broken")
      .replaceAll("(?i)\\b(?:uncon\\s+scious|uncons\\s+cious|unconsious)\\b","Unconscious")
