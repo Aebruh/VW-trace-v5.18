@@ -11,6 +11,7 @@ public final class ToolTarget {
   return "";
  }
  static PointF locate(Text text,Bitmap image,String tool){
+  GrowpediaPanel.Panel web=GrowpediaPanel.read(text,image);if(web!=null)return web.active().get(tool);
   List<Text.Line> lines=new ArrayList<>();for(Text.TextBlock b:text.getTextBlocks())lines.addAll(b.getLines());
   int top=-1,bottom=image.getHeight();boolean quit=false;
   for(Text.Line l:lines){Rect r=l.getBoundingBox();if(r==null)continue;String t=Engine.flat(l.getText());
@@ -51,6 +52,7 @@ public final class ToolTarget {
   }finally{if(scaled!=image)scaled.recycle();}
  }
  static PointF artwork(Text text,Bitmap image,String tool){
+  GrowpediaPanel.Panel web=GrowpediaPanel.read(text,image);if(web!=null)return web.active().get(tool);
   int top=-1,bottom=image.getHeight();boolean quit=false,stats=false;
   for(Text.TextBlock b:text.getTextBlocks())for(Text.Line l:b.getLines()){
    Rect r=l.getBoundingBox();if(r==null)continue;String t=Engine.flat(l.getText());
