@@ -22,7 +22,7 @@ public final class HybridSolver {
   if(x.heart>0){a.add("Defibrillator");return a;}
   if(x.n>0&&x.sleep<=2){a.add("Anesthetic");return a;}
   if(x.blood<=18){a.add("Transfusion");return a;}
-  if(x.heat>=1070){a.add(x.lab?"Antibiotics":"Lab Kit");return a;}
+  if(x.heat>=1050){a.add(x.lab?"Antibiotics":"Lab Kit");return a;}
   for(var e:SurgeryTablebase.edges(r.profile,x.structural()))if(TABLE.value(r.profile,e.next())<SurgeryTablebase.INF)a.add(e.action());
   if(x.bleed>0&&x.n==0)a.add("Stitches");
   if(x.bleed>0&&x.n>=r.profile.gate())a.add("Clamp");
@@ -71,7 +71,7 @@ public final class HybridSolver {
   blood-=bleed*(n>0?4:2);
   if((n>0||bleed>0)&&dirty>=2)heat+=r.fast?7:3;
   if(r.fast&&heat>986)heat+=3;
-  if(n>=3&&!a.equals("Sponge")&&outcome==2)sight=Math.min(2,sight+1);
+  if(n>=3&&!a.equals("Sponge")&&(outcome==2||bleed>=2&&outcome==1))sight=Math.min(2,sight+1);
   if(heart>0)heart--;
   if(x.heart>0&&heart==0&&!(a.equals("Defibrillator")&&success))dead=true;
   if(blood<=0||heat>=1100||n>12||b>24||s>16)dead=true;
@@ -84,14 +84,14 @@ public final class HybridSolver {
   if(value>=SurgeryTablebase.INF)return 25000;
   double heat=Math.max(0,x.heat-1004)/10.0;
   return value+ 1.6*Math.max(0,80-x.blood)+.18*Math.pow(Math.max(0,45-x.blood),2)
-   +23*x.bleed+28*x.sight+4*x.dirty+12*heat+5*heat*heat
+   +60*x.bleed+85*x.sight+4*x.dirty+20*heat+8*heat*heat
    +(x.heart>0?1000:0)+(x.n>0&&x.sleep<=2?90:0);
  }
  static double cost(Patient x,Rules r,String a,int depth,Map<Memo,Double> memo){
   double f=r.fail; // sensitivity increases under poor visibility, not exact game rate
-  if(x.sight==1)f=Math.min(.55,f*1.7);
+  if(x.sight==1)f=Math.min(.85,f*3.0);
   if(a.equals("Fix it"))f*=.7;
-  double score=100+8*x.n;
+  double score=100+8*x.n+15*x.bleed;
   double[] prob={1-f,f*.8,f*.2};
   for(int i=0;i<3;i++)if(prob[i]>0){
    Patient z=step(x,r,a,i);
@@ -122,7 +122,7 @@ public final class HybridSolver {
   raw=FieldRepair.normalize(raw);String t=Engine.flat(raw);Set<String>a=Engine.available(raw);
   if(Engine.visibilityBlocked(t,a)&&a.contains("Sponge"))return new Choice("Sponge",0,"Only visible access");
   String status=Engine.status(t),pulse=Engine.pulse(t),temp=Engine.temp(t),inc=Engine.inc(t);
-  if(status.equals("heart stopped")&&a.contains("Defibrillator"))return new Choice("Defibrillator",0,"Observed heart stop");
+  if(status.equals("heart stopped")&&a.contains("Defibrillator"))return new Choice("Defibrillator",0,t.contains("electrocuted yourself")?"Failed shock: heart still stopped; repeat verified emergency action":"Observed heart stop");
   if(pulse.equals("extremely weak")&&a.contains("Transfusion"))return new Choice("Transfusion",0,"Observed critical blood reserve");
   if(status.isEmpty()||pulse.isEmpty()||temp.isEmpty()||inc.isEmpty())return null;
   if(t.contains("not been diagnosed")||t.contains("undiagnosed")||t.contains("diagnosis: unknown"))return null;
@@ -146,20 +146,29 @@ public final class HybridSolver {
   int depth=c==null?0:c.depth();
   int phase=ctx.fixed()?2:a.contains("Fix it")||ctx.unlocked()&&(!tough||n>=2)?1:button?0:depthOnly&&!ctx.opened()&&n<Math.max(depth,tough?2:0)?0:2;
   if(depthOnly&&n>0&&a.contains("Pins")&&green&&!button)phase=2;
-  // If the required depth is reached but the button is not observed, request
-  // better evidence rather than cutting again or pretending repair occurred.
-  if(phase==0&&n>=Math.max(depth,tough?2:0)&&button)return new Choice("Find Fix it",0,"Required depth reached; verify unlocked objective");
+  // Treat depth as a hypothesis. A missing button at nominal depth may
+  // indicate extra access or OCR loss. Explore an additional bounded depth
+  // only while the native panel is complete, there is no green incision,
+  // and the actual scalpel is available. Do not presume an unlocked repair.
+  int required=tough?Math.max(2,depth+1):depth;
+  if(phase==0&&n>=required&&button){
+   if(nativeGame&&Engine.nativeComplete(raw)&&!green&&a.contains("Scalpel")&&n<Math.min(6,required+1)&&depth<5)depth++;
+   else if(b==0&&s==0&&!a.contains("Lab Kit")&&Integer.parseInt(Engine.temp(t).split("[.,]")[0])<=100)return new Choice("Find Fix it",0,"Depth hypothesis exhausted; verify actual button");
+   else phase=1; // evaluate other observed repairs; no Fix it unless visible
+  }
   int sleep=switch(status){case "awake"->0;case "coming to"->2;case "near coma"->14;case "unconscious","unconsious"->5;default->0;};
   boolean hyper=t.contains("hyperactive");
   if(hyper&&sleep>4)sleep=status.equals("near coma")?7:3;
   int blood=switch(pulse){case "strong"->95;case "steady"->70;case "weak"->40;default->15;};
-  int bleed=Engine.rapid(t)?3:t.contains("losing blood slowly")?1:t.contains("losing blood")?2:0;
+  int bleed=Engine.rapid(t)?3:t.contains("losing blood slowly")?1:t.contains("losing blood")?2:t.contains("nasty scar")?2:0;
   int sight=t.contains("hard to see")||t.contains("harder to see")?1:0;
   int dirty=t.contains("unsanitary")?3:t.contains("unclean")?2:t.contains("not sanitized")?1:0;
   int heat=(int)Math.round(Double.parseDouble(temp)*10);
   if(heat<900||heat>1120)return null;
   Patient x=new Patient(n,b,s,phase,sleep,heat,blood,bleed,sight,dirty,ctx.lab()||a.contains("Antibiotics"),0,false);
-  Rules r=new Rules(new SurgeryTablebase.Profile(depth,tough,button),hyper,Engine.fast(t),t.contains("antibiotic-resistant")||t.contains("antibiotic resistance"),.12);
+  String rate=Engine.get(t,"skill\\s*fail\\s*\\(?\\s*(\\d+(?:\\.\\d+)?)\\s*%");
+  double fail=rate.isEmpty()?.12:Math.max(.02,Math.min(.65,Double.parseDouble(rate)/100.0/(sight==1?3:1)));
+  Rules r=new Rules(new SurgeryTablebase.Profile(depth,tough,button),hyper,Engine.fast(t),t.contains("antibiotic-resistant")||t.contains("antibiotic resistance"),fail);
   Choice choice=solve(x,r,a);
   if(choice!=null)return choice;
   if(x.won())return new Choice("Check completion",0,"All observed objectives satisfied");
@@ -186,10 +195,12 @@ public final class HybridSolver {
    Rules r=new Rules(new SurgeryTablebase.Profile(c.depth(),tough,button),j%9==0,c.clues().contains("fast fever"),j%11==0,f);
    int b=Math.max(0,c.broken()),s=Math.max(0,c.shattered());
    if(c.broken()<0)b=j%4;if(c.shattered()<0)s=j%3;
-   Patient y=new Patient(0,b,s,phase,0,c.flu()?1040:990,90,c.clues().contains("bleeding")?1:0,c.clues().contains("poor sight")?1:0,c.clues().contains("dirty")?2:0,false,0,false);
+   int initialBlood=c.clues().contains("weak pulse")?40:c.clues().contains("steady pulse")?70:95;
+   int initialBleed=c.clues().contains("rapid bleeding")?3:c.clues().contains("bleeding")?1:0;
+   Patient y=new Patient(0,b,s,phase,0,c.flu()?1040:990,initialBlood,initialBleed,c.clues().contains("poor sight")?1:0,c.clues().contains("dirty")?2:0,false,0,false);
    int k=0;for(;k<100&&!y.dead&&!y.won();k++){
     Choice z=solve(y,r,null);if(z==null)break;
-    double draw=rng.nextDouble(),fail=Math.min(.55,f*(y.sight==1?1.7:1));
+    double draw=rng.nextDouble(),fail=Math.min(.85,f*(y.sight==1?3.0:1));
     y=step(y,r,z.action,draw>=fail?0:draw<fail*.2?2:1);
    }
    trials++;turns+=k;if(y.won())wins++;else if(y.dead)dead++;else timeout++;
