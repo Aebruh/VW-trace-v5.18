@@ -1,7 +1,7 @@
-name: GT Live Assistant V27 Survival Search APK
+name: GT Live Assistant V28 Growpedia Vision APK
 on:
   push:
-    branches: [gt-live-assistant-v27]
+    branches: [gt-live-assistant-v28]
     paths: ['GTLiveAssistant/**', '.github/workflows/gt-live-assistant-build.yml']
   workflow_dispatch:
 permissions:
@@ -51,6 +51,6 @@ jobs:
         working-directory: GTLiveAssistant
       - uses: actions/upload-artifact@v4
         with:
-          name: GTLiveAssistant-V27-SurvivalSearch-APK
+          name: GTLiveAssistant-V28-GrowpediaVision-APK
           path: GTLiveAssistant/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
