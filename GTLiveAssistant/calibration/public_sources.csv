@@ -1,0 +1,11 @@
+source_id,url,kind,status
+wiki_current,https://growtopiawiki.com/w/Guide:Surgery,community guide,read
+wiki_fandom,https://growtopia.fandom.com/wiki/Guide:Surgery,historical community guide,read
+miwamiwa,https://miwamiwa.cc/en/surgery/,simulator,read estimates disclaimer
+growpedia,https://growpedia.cc/simulator,simulator,read description
+goo14,https://www.youtube.com/watch?v=2sdbduEoI7o,gameplay tutorial,indexed metadata only
+jimp,https://www.youtube.com/watch?v=q2luZ8LrudU,gameplay tutorial,indexed metadata only
+five_min,https://www.youtube.com/watch?v=bU32mLxVlt8,gameplay tutorial,indexed metadata only
+surge,https://github.com/CantFindDev/SurgE,simulator source repository,read README only
+grow_surgery,https://github.com/MrAugu/grow-surgery,simulator source repository,read README only
+role,https://growtopiawiki.com/w/Update:Role_Up!/Surgeon,community role guide,indexed
