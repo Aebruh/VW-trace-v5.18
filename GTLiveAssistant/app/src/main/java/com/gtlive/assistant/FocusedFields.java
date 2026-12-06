@@ -10,7 +10,7 @@ public final class FocusedFields {
  static Task<Observation> read(TextRecognizer recognizer,Bitmap input,Bitmap original,Executor executor,int attempt){
   return recognizer.process(InputImage.fromBitmap(input,0)).continueWithTask(executor,first->{
    if(!first.isSuccessful())return Tasks.forException(first.getException()==null?new IllegalStateException("OCR failed"):first.getException());
-   Text result=first.getResult();String raw=ReasoningSupervisor.recoverStatus(LayoutReader.read(result),"");
+   Text result=first.getResult();GrowpediaPanel.Panel web=GrowpediaPanel.read(result,original);if(web!=null)return Tasks.forResult(new Observation(result,web.raw()));String raw=ReasoningSupervisor.recoverStatus(LayoutReader.read(result),"");
    String flat=Engine.flat(raw);
    boolean needStatus=Engine.status(flat).isEmpty(),needInc=Engine.inc(flat).isEmpty();
    boolean needBones=flat.contains("bones")&&(Engine.get(flat,"(\\d+)\\s+broken").isEmpty()&&Engine.get(flat,"(\\d+)\\s+shattered").isEmpty()||flat.contains("shattered")&&Engine.get(flat,"(\\d+)\\s+shattered").isEmpty());
