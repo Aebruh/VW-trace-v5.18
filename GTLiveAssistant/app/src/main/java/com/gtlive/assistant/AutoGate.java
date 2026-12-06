@@ -35,7 +35,7 @@ public final class AutoGate {
   StringBuilder stock=new StringBuilder();
   for(String tool:tools){String count=Engine.get(t,"stock "+Engine.label(tool)+"\\s*(\\d{1,3})(?!\\d)");if(count.isEmpty())count=Engine.get(t,Engine.label(tool)+"\\s*(\\d{1,3})(?!\\d)");if(!count.isEmpty())stock.append(tool).append(count).append(';');}
   String diagnosis=GameKnowledge.identify(t)==null?"unknown":GameKnowledge.identify(t).name();
-  return diagnosis+"|"+p+"|"+s+"|"+n+"|"+temp+"|"+b+"|"+sh+"|"+site+"|"+feedback+"|"+tools+"|"+stock;
+  return diagnosis+"|"+Engine.get(t,"growpedia log count:\\s*(\\d+)")+"|"+p+"|"+s+"|"+n+"|"+temp+"|"+b+"|"+sh+"|"+site+"|"+feedback+"|"+tools+"|"+stock;
  }
  public static void main(String[]args){
   AutoGate g=new AutoGate();
