@@ -19,7 +19,7 @@ public final class HybridSolver {
   Set<String>a=new LinkedHashSet<>();
   if(x.dead||x.won())return a;
   if(x.sight==2){a.add("Sponge");return a;}
-  if(x.heart>0){a.add("Defibrillator");return a;}
+  if(x.heart>0){a.add("Defibrillator");if(x.sight==1&&x.heart>=2)a.add("Sponge");return a;}
   if(x.n>0&&x.sleep<=2){a.add("Anesthetic");return a;}
   if(x.blood<=18){a.add("Transfusion");return a;}
   if(x.heat>=1050){a.add(x.lab?"Antibiotics":"Lab Kit");return a;}
@@ -108,13 +108,17 @@ public final class HybridSolver {
   if(!Double.isFinite(best))best=terminal(x,r)+500;
   memo.put(key,best);return best;
  }
+ record CacheKey(Patient patient,Rules rules,Set<String> visible){}
+ static final Map<CacheKey,Choice> CACHE=Collections.synchronizedMap(new LinkedHashMap<CacheKey,Choice>(2048,.75f,true){protected boolean removeEldestEntry(Map.Entry<CacheKey,Choice> e){return size()>8192;}});
  public static Choice solve(Patient x,Rules r,Set<String> visible){
+  CacheKey key=new CacheKey(x,r,visible==null?Set.of():Set.copyOf(visible));
+  Choice cached=CACHE.get(key);if(cached!=null)return new Choice(cached.action,cached.cost,"Cached stochastic evaluation");
   Set<String> possible=options(x,r);if(visible!=null)possible.retainAll(visible);
   if(possible.isEmpty())return null;
   Map<Memo,Double> memo=new HashMap<>();
   String best="";double bestValue=Double.POSITIVE_INFINITY;
   for(String a:possible){double v=cost(x,r,a,2,memo);if(v<bestValue-1e-8||Math.abs(v-bestValue)<1e-8&&a.compareTo(best)<0){best=a;bestValue=v;}}
-  return new Choice(best,bestValue,"Tablebase + 2-ply stochastic search; "+possible.size()+" legal moves");
+  Choice result=new Choice(best,bestValue,"Tablebase + 2-ply stochastic search; "+possible.size()+" legal moves");CACHE.put(key,result);return result;
  }
  static int number(String t,String regex){String a=Engine.get(t,regex);return a.isEmpty()?-1:Integer.parseInt(a);}
  /** Adapter only: uncertain observations never become a confident new state. */
@@ -153,8 +157,13 @@ public final class HybridSolver {
   int required=tough?Math.max(2,depth+1):depth;
   if(phase==0&&n>=required&&button){
    if(nativeGame&&Engine.nativeComplete(raw)&&!green&&a.contains("Scalpel")&&n<Math.min(6,required+1)&&depth<5)depth++;
-   else if(b==0&&s==0&&!a.contains("Lab Kit")&&Integer.parseInt(Engine.temp(t).split("[.,]")[0])<=100)return new Choice("Find Fix it",0,"Depth hypothesis exhausted; verify actual button");
-   else phase=1; // evaluate other observed repairs; no Fix it unless visible
+   else {
+    if(Double.parseDouble(temp)>100.4&&a.contains("Antibiotics"))return new Choice("Antibiotics",0,"Reduce observed fever while verifying objective");
+    if(Double.parseDouble(temp)>100.4&&a.contains("Lab Kit"))return new Choice("Lab Kit",0,"Unlock fever treatment while verifying objective");
+    if((t.contains("losing blood")||t.contains("nasty scar"))&&a.contains("Clamp"))return new Choice("Clamp",0,"Preserve access and reduce bleeding while verifying objective");
+    if(b>0&&a.contains("Splint"))return new Choice("Splint",0,"Complete observed bone objective while verifying main repair");
+    return new Choice("Find Fix it",0,"Depth hypothesis exhausted; verify actual button");
+   }
   }
   int sleep=switch(status){case "awake"->0;case "coming to"->2;case "near coma"->14;case "unconscious","unconsious"->5;default->0;};
   boolean hyper=t.contains("hyperactive");
@@ -185,6 +194,17 @@ public final class HybridSolver {
   if(!solve(closed,truck,null).action.equals("Splint"))throw new AssertionError("closed bone repair");
   var blind=new Patient(3,4,0,2,5,986,70,1,2,3,true,2,false);
   if(!solve(blind,truck,null).action.equals("Sponge"))throw new AssertionError("visibility prerequisite");
+  String nativeTrauma="Surg-E\nThe patient exhibits very tough skin. Possibly a superhero.\nPatient suffered serious trauma with a punctured lung.\nPulse: Steady Status: Unconscious\nTemp: 102.56 Operation site: Unsanitary\nIncisions: 2 Bones: 3 broken\nPatient's fever is climbing.\nYou mopped up the operating site.\nSponge Anesthetic Stitches Scalpel Antiseptic Lab Kit Transfusion Splint Pins Clamp\nGive up!";
+  var context=new KnowledgePlanner.Context(GameKnowledge.identify(Engine.flat(nativeTrauma)),false,false,true,false,3,0);
+  Choice observed=recommend(nativeTrauma,context,context,false);
+  if(observed==null||observed.action.equals("Find Fix it")||observed.action.equals("Fix it"))throw new AssertionError("missing observed unlock "+observed);
+  String arrest="Surg-E\nPulse: Weak Status: Heart stopped!\nIncisions: 5 Temp: 98.6\n[Skill Fail (12%)] You electrocuted yourself!\nDefibrillator Sponge";
+  if(!recommend(arrest,context,context,false).action.equals("Defibrillator"))throw new AssertionError("observed failed shock");
+  var scar=new Patient(4,0,0,0,7,986,65,3,1,0,false,0,false);
+  var tumor=new Rules(new SurgeryTablebase.Profile(5,false,true),false,false,false,.12);
+  Choice recovery=solve(scar,tumor,Set.of("Clamp","Scalpel","Sponge","Transfusion"));
+  if(recovery==null||recovery.action.equals("Scalpel"))throw new AssertionError("deep cut risk recovery "+recovery);
+  System.out.println("Three screenshot/complication regressions passed");
   int trials=0,wins=0,timeout=0,dead=0,turns=0;
   Random rng=new Random(2401);
   // Seeded benchmark of the surrogate model, not a live game test. Include
