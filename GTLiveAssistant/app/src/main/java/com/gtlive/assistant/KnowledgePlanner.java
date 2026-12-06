@@ -55,7 +55,7 @@ public final class KnowledgePlanner {
  }
  static int count(String t,String regex){String v=Engine.get(t,regex);return v.isEmpty()?-1:Integer.parseInt(v);}
  public String next(String raw,boolean green){
-  String t=Engine.flat(raw);Set<String>a=Engine.available(raw);
+  raw=FieldRepair.normalize(raw);String t=Engine.flat(raw);Set<String>a=Engine.available(raw);
   boolean end=t.contains("surgery failed")||t.contains("surgery successful")||t.contains("surgery complete");
   if(end){reset();return out("Case ended","Result detected");}
   boolean prepped=t.contains("patient is prepped for surgery");
@@ -95,17 +95,25 @@ public final class KnowledgePlanner {
   if(n==0&&rapid)return pick(a,"Stitches","Interrupt: initial rapid bleeding");
   if(c==null){
    // Opening symptoms narrow the plausible diagnoses, but do not invent a precise label.
-   if(fast&&!lab&&a.contains("Lab Kit"))return out("Lab Kit","Rapid fever clue before other diagnostic moves");
+   if((fast||rising&&temp>=100.4)&&!lab&&a.contains("Lab Kit"))return out("Lab Kit","Rapid fever clue before other diagnostic moves");
    if(n==0&&bleed&&!rapid&&!pulse.equals("weak")&&a.contains("Stitches"))return out("Stitches","Likely bone or minor injury: stop initial bleeding");
    if(a.contains("Ultrasound"))return out("Ultrasound",green?"Confirm zero-depth or ready objective":"Ambiguous diagnosis: resolve before irreversible cut");
    if(!lab&&a.contains("Lab Kit")&&rising)return out("Lab Kit","Resolve fever clue");
    return out("Reading diagnosis","Insufficient evidence for an irreversible action");
   }
+  // Field-local recovery: a reversible preparation or diagnostic action can
+  // advance the game even if an unrelated count was not recognized.
+  if(n==0&&rising&&temp>=100.4&&a.contains(lab?"Antibiotics":"Lab Kit")&&(!pulse.isEmpty()||st.equals("awake")))
+   return out(lab?"Antibiotics":"Lab Kit","Partial observation: rising temperature before open objective");
+  if(n>=0&&(b<0||s<0)&&poor&&a.contains("Sponge")&&!pulse.equals("weak"))
+   return out("Sponge","Partial observation: improve visibility while recovering bone count");
+  if(n==0&&c.fix()&&c.depth()>0&&!fixed&&!unlocked&&st.equals("awake")&&(pulse.equals("strong")||pulse.equals("steady"))&&(b<0||s<0)&&!fast&&temp<100.4)
+   return out("Anesthetic","Partial observation: known depth requires preparation regardless of bone count");
   if(n<0||n>20)return out("Reading incisions","Required structural field");
   if(b<0){if(c.broken()==0&&c.shattered()==0)b=0;else return out("Reading bones","Bone count required");}
   if(s<0){if(c.shattered()==0)s=0;else if(b==0&&t.contains("no broken or shattered bones"))s=0;else return out("Reading bones","Shattered count required");}
   if(b>30||s>30)return out("Reading bones","Implausible OCR count");
-  if(pulse.isEmpty()||st.isEmpty()||Double.isNaN(temp))return out("Reading stats","Need current risk fields");
+  if(pulse.isEmpty()||st.isEmpty()||Double.isNaN(temp))return out("Reading "+(pulse.isEmpty()?"pulse":st.isEmpty()?"status":"temperature"),"Missing risk field: retry image recognition");
   if(pulse.equals("weak")&&bleed&&a.contains("Transfusion"))return out("Transfusion","Restore reserve before further moves");
   if(rapid&&n>0&&!fixed&&!ready&&a.contains("Clamp")&&(!tough||n>=2))return out("Clamp","Preserve access while reducing rapid bleeding");
   if(n==0&&bleed&&a.contains("Stitches")&&!(s>0&&asleep))return out("Stitches","Remaining bleeding");
@@ -169,7 +177,15 @@ public final class KnowledgePlanner {
   eq(k.next(brain+"Unconscious\nTemp: 105 Operation site: Clean\nIncisions: 3"+t,true),"Antibiotics");
   k.reset();
   eq(k.next("Diagnosis: Turtle Flu\nPulse: Strong Status: Awake\nIncisions: 0\nAntibio...\nSponge",false),"Antibiotics");
-  System.out.println(tests+" complete deterministic game-plan simulations and 9 observation assertions passed");
+  k.reset();
+  eq(k.next("Diagnosis: Massive Trauma\nPulse: Strong\nTemp: 101 Operation site: Unclean\nIncisions: 0\nBones: 3 broken, 2 shattered\nPatient's fever is climbing."+t,false),"Antibiotics");
+  k.reset();
+  eq(k.next("The patient has not been diagnosed.\nPulse: Strong Status: Awake\nTemp: 101.4\nIncisions: 0\nPatient's fever is climbing.\nLab Kit Ultrasound Sponge",false),"Lab Kit");
+  k.reset();
+  eq(k.next("Diagnosis: Serious Trauma\nPulse: Strong Status: Awake\nTemp: 98.84 Operation site: Unsanitary\nIncisions: 0\nBones: 2 broken\nIt is becoming hard to see your work.\nYou scanned the patient. Diagnosis: Serious Trauma."+t,false),"Sponge");
+  k.reset();
+  eq(k.next("Diagnosis: Serious Trauma\nPulse: Strong Status: Awake\nTemp: 98.84 Operation site: Clean\nIncisions: 0\nBones: 2 broken"+t,false),"Anesthetic");
+  System.out.println(tests+" complete deterministic game-plan simulations and 13 observation assertions passed");
  }
  static void eq(String got,String... want){if(!Arrays.asList(want).contains(got))throw new AssertionError("Expected "+Arrays.toString(want)+" got "+got);}
 }
