@@ -19,3 +19,4 @@ reddit_fever,https://www.reddit.com/r/growtopia/comments/1g8l6ne/,player report,
 reddit_fail,https://www.reddit.com/r/growtopia/comments/1w4cdqk/are_some_surgeries_just_bound_to_fail/,player report,unverified anecdote
 surge_patient,https://github.com/CantFindDev/SurgE/blob/Release/core/patient.py,simulator source,inspected blob 09cd039d332ecab14bfc03c6006bce16714e406b
 grow_surgery_patient,https://github.com/MrAugu/grow-surgery/blob/master/modules/patient.js,simulator source,inspected blob ae179f0777ca4771dacc95e7603ec7521c71cf3e
+surge_initial,https://github.com/CantFindDev/SurgE/blob/Release/data/maladies.json,simulator source,inspected blob 590223ad419d22731509ee312d2ab869a7cbd988
