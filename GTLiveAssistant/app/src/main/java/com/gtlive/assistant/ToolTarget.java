@@ -5,9 +5,9 @@ import java.util.*;
 /** Recognize labels, isolate a unique game target, and find its visual tile. */
 public final class ToolTarget {
  static String exact(String raw){
-  String t=Engine.flat(LayoutReader.expand(raw)).trim().replaceAll("[.!?…]+$","").trim();
+  String t=Engine.flat(LayoutReader.expand(raw)).trim().replaceAll("^\\d{1,3}\\s+","").replaceAll("\\s*\\d{1,3}$","").trim().replaceAll("[.!?…]+$","").trim();
   for(String tool:Engine.TOOLS)if(t.equals(tool.toLowerCase(Locale.ROOT)))return tool;
-  for(String[] a:LayoutReader.ALIASES)if(t.equals(a[0]))return a[1];
+  for(String[] a:LayoutReader.ALIASES)if(t.equals(a[0])||t.matches(a[0]+"[a-z]{0,3}"))return a[1];
   return "";
  }
  static PointF locate(Text text,Bitmap image,String tool){
