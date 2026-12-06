@@ -3,7 +3,7 @@ import java.util.Set;
 /** Stabilizes game-only recommendations across noisy OCR frames. */
 public final class StableAdvice {
  private String shown="",pending="",state="";
- private final ReasoningBrain brain=new ReasoningBrain();
+ private final KnowledgePlanner brain=new KnowledgePlanner();
  public String reason(){return brain.reason();}
  private int votes=0;
  private long pendingSince=0;
@@ -22,7 +22,7 @@ public final class StableAdvice {
   String last=Engine.get(t,"((?:you(?:'ve| have)?\\s+(?:made|mopped|stitched|splinted|scanned|sanitized|cleaned|used|fixed|pinned|gave|applied|failed)|the patient falls into))");
   boolean ready=Engine.available(raw).contains("Fix it");
   int heat=(int)Math.floor(Double.parseDouble(temp)/2);
-  return pulse+"|"+status+"|"+inc+"|"+site+"|"+bones+"|"+green+"|"+ready+"|"+heat+"|"+last+"|"+Engine.rapid(t)+"|"+Engine.fast(t)+"|"+Engine.blind(t)+"|"+TrainedPolicy.identify(t);
+  return pulse+"|"+status+"|"+inc+"|"+site+"|"+bones+"|"+green+"|"+ready+"|"+heat+"|"+last+"|"+Engine.rapid(t)+"|"+Engine.fast(t)+"|"+Engine.blind(t)+"|"+String.valueOf(GameKnowledge.identify(t)==null?"unknown":GameKnowledge.identify(t).name());
  }
  public String next(String raw,boolean green,long now){
   String sig=signature(raw,green);
