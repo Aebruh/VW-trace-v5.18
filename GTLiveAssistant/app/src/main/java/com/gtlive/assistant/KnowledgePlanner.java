@@ -42,7 +42,7 @@ public final class KnowledgePlanner {
   if(x.b>0&&(!tough||x.n>=2))e.add(new Edge("Splint",new State(x.n,x.b-1,x.s,x.fixed,x.unlocked,x.opened,x.sleeping),1));
   if(c.fix()&&!x.fixed&&x.unlocked&&(!tough||x.n>=2))e.add(new Edge("Fix it",new State(x.n,x.b,x.s,true,false,x.opened,x.sleeping),0.25));
   // Closing is allowed, but the search prices reopening and lost access automatically.
-  if(x.n>0&&x.sleeping)e.add(new Edge("Stitches",new State(x.n-1,x.b,x.s,x.fixed,x.unlocked&&(!tough||x.n-1>=2),x.opened,true),1));
+  if(x.n>0&&x.sleeping&&(x.s==0||x.n>gate))e.add(new Edge("Stitches",new State(x.n-1,x.b,x.s,x.fixed,x.unlocked&&(!tough||x.n-1>=2),x.opened,true),1));
   if(x.n>0&&!x.sleeping)e.add(new Edge("Anesthetic",new State(x.n,x.b,x.s,x.fixed,x.unlocked,x.opened,true),1));
   return e;
  }
@@ -86,7 +86,7 @@ public final class KnowledgePlanner {
   boolean fast=Engine.fast(t),rising=Engine.rising(t),poor=t.contains("hard to see")||t.contains("harder to see");
   boolean dirty=t.matches(".*operation site\\s*[:;]?\\s*(unclean|unsanitary|not sanitized).*");
   boolean asleep=st.equals("unconscious")||st.equals("unconsious")||st.equals("near coma");
-  if(n>0&&(c==null||!c.name().equals("Broken Everything")||n>=Math.max(c.depth(),tough?2:0)))opened=true;
+  if(n>0&&(c==null||!c.name().equals("Broken Everything")||n>=Math.max(c.depth(),tough?2:0)||Engine.nativeTitle(t)&&a.contains("Pins")&&s>0))opened=true;
   // The simulator hides the entire bone row once both counts reach zero.
   // Distinguish that transition from a visible but incomplete bone row.
   boolean boneRow=t.matches(".*bones\\s*[:;].*")||b>=0||s>=0;
@@ -128,6 +128,14 @@ public final class KnowledgePlanner {
   if(n==0&&rapid)return pick(a,"Stitches","Interrupt: initial rapid bleeding");
   if(n==0&&bleed&&c!=null&&(c.name().equals("Serious Head Injury")||c.name().equals("Serious Trauma")||c.name().equals("Massive Trauma"))&&a.contains("Stitches"))return out("Stitches","Interrupt: stop initial trauma bleeding before opening");
   if(c!=null&&c.name().equals("Broken Everything")&&ready&&!fixed)return pick(a,"Fix it","Visible optional objective button");
+  // Bone access must not be closed while a shattered bone still requires it.
+  if(Engine.nativeTitle(t)&&s>0&&n>=0&&(c==null||!c.fix()||fixed||unlocked)){
+   int min=tough?2:1;
+   if(n>min&&asleep&&a.contains("Stitches"))return out("Stitches","Native: reduce only excess bone access");
+   if(n>=min&&asleep&&a.contains("Pins"))return out("Pins","Native: preserve access and convert shattered bones");
+   if(n<min&&asleep&&a.contains("Scalpel"))return out("Scalpel","Native: establish required bone access");
+   if(n<min&&!asleep&&a.contains("Anesthetic")&&(st.equals("awake")||st.equals("coming to")))return out("Anesthetic","Native: prepare bone access");
+  }
   // In the native UI ordinary Fix it remains unlocked after closure.
   // Preserve the access needed for pins or tough skin; reduce excess depth first.
   if(Engine.nativeTitle(t)&&!undiagnosed&&n>=0){
