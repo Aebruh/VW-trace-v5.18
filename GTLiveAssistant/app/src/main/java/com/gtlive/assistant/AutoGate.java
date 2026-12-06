@@ -12,7 +12,8 @@ public final class AutoGate {
   lastState=state;sentAt=now;pending="";votes=0;return true;
  }
  public void invalidate(){pending="";votes=0;}
- public void progress(String observed){if(!observed.isEmpty()&&!observed.equals(lastState))sentAt=0;}
+ public void progress(String observed){if(sentAt>0&&!observed.isEmpty()&&!observed.equals(lastState))sentAt=0;}
+ public void rejected(){lastState="";sentAt=0;invalidate();}
  public static String fingerprint(String raw){
   String t=Engine.flat(FieldRepair.normalize(raw));
   String p=Engine.pulse(t),s=Engine.status(t),n=Engine.inc(t),temp=Engine.temp(t);
@@ -33,6 +34,9 @@ public final class AutoGate {
   if(g.offer("Pins","state2",100,100,1700)||!g.offer("Pins","state2",100,100,1800))throw new AssertionError("next state");
   if(!g.timedOut(5400))throw new AssertionError("timeout");
   g.reset();if(g.offer("Pins","state3",100,100,6000)||g.offer("Pins","state3",180,100,6200))throw new AssertionError("moving target");
-  System.out.println("5 tap-gate behavior checks passed");
+  g.reset();g.offer("Fix it","a",100,100,7000);g.offer("Fix it","a",100,100,7100);g.progress("b");if(g.timedOut(12000))throw new AssertionError("observed progress must clear timeout");
+  if(g.offer("Stitches","b",100,100,12000)||!g.offer("Stitches","b",100,100,12100))throw new AssertionError("resume after delayed response");
+  g.rejected();if(g.offer("Stitches","b",100,100,13000)||!g.offer("Stitches","b",100,100,13100))throw new AssertionError("retry rejected dispatch");
+  System.out.println("8 tap-gate behavior checks passed");
  }
 }
