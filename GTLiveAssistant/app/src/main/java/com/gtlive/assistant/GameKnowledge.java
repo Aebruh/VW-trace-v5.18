@@ -48,7 +48,7 @@ public final class GameKnowledge {
   c("Appendicitis",3,true,false,0,0,"slight fast fever; unsanitary","","appendix"),
   c("Swallowed a World Lock",2,true,false,0,0,"slight fast fever; dirty; poor sight","cuts worsen cleanliness and sight","swallowed world lock"),
   c("Damaged Spine",3,true,false,0,0,"near-fever stable temperature","","herniated disc","spine is damaged"),
-  c("Broken Everything",2,true,false,0,4,"slow bleeding; dirty; poor sight","bone objective","run over by a truck","run over by truck","hit by a truck"),
+  c("Broken Everything",2,false,false,0,4,"slow bleeding; dirty; poor sight","two-incision bone objective; use Fix it if actually shown","run over by a truck","run over by truck","hit by a truck"),
   c("Serious Head Injury",1,true,false,0,0,"weak pulse; rapid bleeding; dirty; poor sight",""),
   c("Serious Trauma",2,true,false,2,1,"bleeding; dirty; poor sight","bone objective","punctured lung"),
   c("Massive Trauma",3,true,false,3,2,"steady pulse; rapid bleeding; dirty; poor sight","bone objective"),
