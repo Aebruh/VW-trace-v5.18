@@ -42,7 +42,8 @@ public final class HybridSolver {
  }
  // A failed scalpel can still cut; other failures can waste the move or
  // worsen the state. Outcome 0=success, 1=ordinary failure, 2=complication.
- static Patient step(Patient x,Rules r,String a,int outcome){
+ static Patient step(Patient x,Rules r,String a,int outcome){return step(x,r,a,outcome,outcome==2);}
+ static Patient step(Patient x,Rules r,String a,int outcome,boolean maladyEvent){
   int n=x.n,b=x.b,s=x.s,p=x.phase,sleep=x.sleep,heat=x.heat,blood=x.blood,bleed=x.bleed,sight=x.sight,dirty=x.dirty,heart=x.heart;
   boolean lab=x.lab,dead=x.dead;
   if(dead||x.won())return x;
@@ -85,7 +86,7 @@ public final class HybridSolver {
   if(x.heart>0&&heart==0&&!(a.equals("Defibrillator")&&success))dead=true;
   // Qualitative special events from the community guide. Their frequency
   // is unknown; outcome 2 is an explicit stress scenario, not a calibrated rate.
-  if(outcome==2&&r.diagnosis!=null){switch(r.diagnosis.name()){
+  if(maladyEvent&&r.diagnosis!=null){switch(r.diagnosis.name()){
    case "Broken Heart" -> {if(heart==0&&!a.equals("Defibrillator"))heart=2;}
    case "Fatty-Liver" -> {if(sleep>0&&heart==0&&!a.equals("Defibrillator"))heart=2;}
    case "Brainworms" -> {if(p==2&&n>0)p=1;}
@@ -198,7 +199,7 @@ public final class HybridSolver {
   String rate=Engine.get(t,"skill\\s*fail\\s*\\(?\\s*(\\d+(?:\\.\\d+)?)\\s*%");
   double fail=t.contains("train-e")?0:rate.isEmpty()?.12:Math.max(.02,Math.min(.95,Double.parseDouble(rate)/100.0/(sight==1?5:1)));
   Rules r=new Rules(new SurgeryTablebase.Profile(depth,tough,button),hyper,Engine.fast(t),t.contains("antibiotic-resistant")||t.contains("antibiotic resistance"),fail,c,t.contains("hemophiliac"),t.contains("absolutely filthy"),t.contains("vicious"));
-  Choice choice=solve(x,r,a);
+  Choice choice=SurvivalSearch.solve(x,r,a);
   if(choice!=null)return choice;
   if(x.won())return new Choice("Check completion",0,"All observed objectives satisfied");
   // Preserve the physical pin prerequisite even if the visible label is lost.
