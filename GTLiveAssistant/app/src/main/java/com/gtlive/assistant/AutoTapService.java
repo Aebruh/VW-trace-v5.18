@@ -20,6 +20,7 @@ public final class AutoTapService extends AccessibilityService {
  interface Result{void done(boolean ok);}
  boolean tap(Session s,PointF point,Rect bounds,Result result){
   if(!same(s)||!bounds.contains((int)point.x,(int)point.y))return false;
+  AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null)return false;try{Rect visible=new Rect();root.getBoundsInScreen(visible);if(!visible.contains((int)point.x,(int)point.y))return false;}finally{root.recycle();}
   Path p=new Path();p.moveTo(point.x,point.y);
   return dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p,0,55)).build(),new GestureResultCallback(){
    @Override public void onCompleted(GestureDescription g){result.done(true);}
