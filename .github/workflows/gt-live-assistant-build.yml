@@ -1,7 +1,7 @@
-name: GT Live Assistant V24 Tablebase Hybrid APK
+name: GT Live Assistant V25 Adaptive Risk APK
 on:
   push:
-    branches: [gt-live-assistant-v24]
+    branches: [gt-live-assistant-v25]
     paths: ['GTLiveAssistant/**', '.github/workflows/gt-live-assistant-build.yml']
   workflow_dispatch:
 permissions:
@@ -44,12 +44,12 @@ jobs:
         working-directory: GTLiveAssistant
         run: |
           mkdir -p app/src/main/assets
-          java -Xmx768m -cp /tmp/gt-engine-test com.gtlive.assistant.SurgeryTablebase app/src/main/assets/surgery-v24.tb
+          java -Xmx768m -cp /tmp/gt-engine-test com.gtlive.assistant.SurgeryTablebase app/src/main/assets/surgery-v25.tb
           java -Xmx768m -cp /tmp/gt-engine-test com.gtlive.assistant.HybridSolver
       - run: gradle --no-daemon assembleDebug
         working-directory: GTLiveAssistant
       - uses: actions/upload-artifact@v4
         with:
-          name: GTLiveAssistant-V24-TablebaseHybrid-APK
+          name: GTLiveAssistant-V25-AdaptiveRisk-APK
           path: GTLiveAssistant/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
