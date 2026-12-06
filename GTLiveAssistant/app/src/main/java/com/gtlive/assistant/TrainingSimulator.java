@@ -13,7 +13,7 @@ public final class TrainingSimulator {
   HybridSolver.Rules rules(){return new HybridSolver.Rules(ReachableTablebase.profile(diagnosis,tough()),hyper(),diagnosis.clues().contains("fast fever"),resistant(),fail(),diagnosis,hemophilia(),filthy(),vicious());}
  }
  public record State(HybridSolver.Patient patient,boolean diagnosed,int turn,String feedback){}
- final Setup setup;final Random rng; State state;
+ final Setup setup;final Random rng; State state; String lastAction="";
  public TrainingSimulator(Setup setup,long seed,boolean known){
   this.setup=setup;rng=new Random(seed);var c=setup.diagnosis;String clues=c.clues();int b=c.broken()<0?rng.nextInt(5):c.broken(),s=c.shattered()<0?rng.nextInt(4):c.shattered();
   int blood=clues.contains("weak pulse")?40:clues.contains("steady pulse")?70:95;
@@ -38,6 +38,7 @@ public final class TrainingSimulator {
   if(x.sleep()<(setup.hyper()?7:14))a.add("Anesthetic");
   if(x.n()>0||x.bleed()>0)a.add("Stitches");
   if(x.n()>=(setup.tough()?2:1)&&x.bleed()>0)a.add("Clamp");
+  if(!state.diagnosed&&x.n()==0&&!c.flu())a.add("Scalpel");
   if(state.diagnosed){
    int gate=setup.tough()?2:1,depth=setup.rules().profile().required();
    if(x.n()<Math.max(x.phase()==0?depth:0,x.s()>0||setup.tough()&&x.b()>0?gate:0)||x.phase()==1&&setup.tough()&&x.n()<gate)a.add("Scalpel");
@@ -93,11 +94,14 @@ public final class TrainingSimulator {
    case "Chaos Infection" -> {heat+=10;sleep=0;}
   }
   if(blood<=0||heat>=1100||n>12||b>24||s>16)dead=true;
+  lastAction=a;
   state=new State(new HybridSolver.Patient(n,Math.max(0,b),Math.max(0,s),p,sleep,heat,Math.max(0,blood),bleed,sight,dirty,lab,heart,dead),diagnosed,state.turn+1,feedback);
   return state;
  }
+ public boolean canUseAnesthetic(){return !lastAction.equals("Anesthetic")&&state.patient.sleep()<=(setup.hyper()?4:6);}
+ public Set<String> policyLegal(){Set<String> a=legal();if(!canUseAnesthetic())a.remove("Anesthetic");return a;}
  public String baseline(){
-  Set<String> a=legal();var x=state.patient;if(a.isEmpty())return "";
+  Set<String> a=policyLegal();var x=state.patient;if(a.isEmpty())return "";
   if(x.heart()>0&&a.contains("Defibrillator"))return "Defibrillator";
   if(x.sight()==2&&a.contains("Sponge"))return "Sponge";
   if(x.blood()<=18&&a.contains("Transfusion"))return "Transfusion";
@@ -106,6 +110,7 @@ public final class TrainingSimulator {
   var choice=HybridSolver.solve(x,setup.rules(),a);
   if(choice!=null)return choice.action();
   if(a.contains("Sponge"))return "Sponge";
-  return a.iterator().next();
+  for(String fallback:List.of("Transfusion","Sponge","Antiseptic","Lab Kit","Antibiotics","Ultrasound","Stitches","Splint","Pins","Fix it","Clamp"))if(a.contains(fallback))return fallback;
+  return "";
  }
 }
