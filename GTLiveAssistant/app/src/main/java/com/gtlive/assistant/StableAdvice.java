@@ -4,12 +4,13 @@ import java.util.Set;
 public final class StableAdvice {
  private String shown="",pending="",state="";
  private final KnowledgePlanner brain=new KnowledgePlanner();
- public String reason(){return brain.reason();}
+ private String autoReason="";
+ public String reason(){return autoReason.isEmpty()?brain.reason():autoReason;}
  private int votes=0;
  private long pendingSince=0;
  public boolean needsConfirmation(){return votes>0;}
  public void resetDisplay(){shown="";pending="";state="";votes=0;pendingSince=0;}
- public void reset(){resetDisplay();brain.reset();}
+ public void reset(){resetDisplay();brain.reset();autoReason="";}
  static String signature(String raw,boolean green){
   String t=Engine.norm(raw).replaceAll("\\s+"," ");
   String pulse=Engine.pulse(t);
@@ -24,9 +25,9 @@ public final class StableAdvice {
   int heat=(int)Math.floor(Double.parseDouble(temp)/2);
   return pulse+"|"+status+"|"+inc+"|"+site+"|"+bones+"|"+green+"|"+ready+"|"+heat+"|"+last+"|"+Engine.rapid(t)+"|"+Engine.fast(t)+"|"+Engine.blind(t)+"|"+String.valueOf(GameKnowledge.identify(t)==null?"unknown":GameKnowledge.identify(t).name());
  }
- public String nextAuto(String raw,boolean green){return brain.next(FieldRepair.normalize(raw),green);}
+ public String nextAuto(String raw,boolean green){raw=ReasoningSupervisor.recoverStatus(raw,"");String candidate=brain.next(raw,green);ReasoningSupervisor.Decision d=ReasoningSupervisor.review(raw,candidate,brain.reason());autoReason=d.reason();return d.action();}
  public String next(String raw,boolean green,long now){
-  raw=FieldRepair.normalize(raw);
+  autoReason="";raw=ReasoningSupervisor.recoverStatus(raw,"");
   String sig=signature(raw,green);
   Set<String>a=Engine.available(raw);
   String candidate=brain.next(raw,green);
