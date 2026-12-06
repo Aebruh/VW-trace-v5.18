@@ -1,0 +1,28 @@
+diagnostic,incisions_needed,broken,shattered,pulse,temperature,fever,bleeding,dirt,patient_fixed,ultrasound_used,flu,source_blob,evidence_class
+"Broken Arm","",1,"","","","",1,"",true,"","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Broken Leg",1,1,1,"","","",1,"",true,"","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Bird Flu","","","","",104.6,2.5,"",6,true,"",true,590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Turtle Flu","","","","",101.6,3.6,"",6,true,"",true,590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Monkey Flu","","","","",107.6,2.4,"","",true,"",true,590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Nose Job",1,"","","","","","","","",true,"",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Lung Tumor",1,"","","","","","","","","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Heart Attack",2,"","","","","","","","","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Brain Tumor",5,"","","","","","","","","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Liver Infection",2,"","","",104.6,"","","","","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Kidney Failure",2,"","","",101.6,1.2,"","","","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Appendicitis",3,"","",30,104.6,1.2,"","","","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Swallowed a World Lock",2,"","","",101.6,"",1,6,"","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Herinated Disc",3,"","","",100.4,"","","","","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Broken Everything",2,"",4,"",100.58,"",1,6,"","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Serious Head Injury",1,"","",20,"","",4,6,"","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Serious Trauma",2,2,1,30,"","",3,10,"","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Massive Trauma",3,2,2,30,"","",4,10,"","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Torn Punching Muscle",3,"","","","","","",15,"","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Gem Cuts",2,"","","",98.6,0,1,0,"","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Grumbleteeth",1,"",1,20,104.6,"","",5,"","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Chicken Feet",2,"",2,"",98.6,1.56,"",10,"","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Broken Heart",1,"",2,"",107.6,1.2,"",2,"","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Brainworms",2,"",1,"",100.58,0.8,5,10,"","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Moldy Guts",2,"",1,20,104.6,1.98,"","","","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Fatty Liver",3,"","","",101.6,2,3,10,"","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
+"Chaos Infection",3,2,"","",105.6,2.6,3,10,"","","",590223ad419d22731509ee312d2ab869a7cbd988,simulator_assumption
