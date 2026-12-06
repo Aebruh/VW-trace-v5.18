@@ -72,7 +72,7 @@ public final class KnowledgePlanner {
   boolean prepped=t.contains("patient is prepped for surgery");
   if(prepped&&!opening)reset();opening=prepped;
   boolean undiagnosed=t.contains("not been diagnosed")||t.contains("undiagnosed")||t.contains("diagnosis: unknown");
-  if(undiagnosed&&!wasUndiagnosed&&known!=null){reset();opening=prepped;}
+  if(undiagnosed&&!wasUndiagnosed&&(known!=null||fixed||opened||lab)){reset();opening=prepped;}
   wasUndiagnosed=undiagnosed;
   GameKnowledge.Case c=undiagnosed?null:GameKnowledge.identify(t);
   if(c!=null&&known!=null&&c!=known){reset();opening=prepped;}
@@ -128,7 +128,14 @@ public final class KnowledgePlanner {
   if(n==0&&rapid)return pick(a,"Stitches","Interrupt: initial rapid bleeding");
   if(n==0&&bleed&&c!=null&&(c.name().equals("Serious Head Injury")||c.name().equals("Serious Trauma")||c.name().equals("Massive Trauma"))&&a.contains("Stitches"))return out("Stitches","Interrupt: stop initial trauma bleeding before opening");
   if(c!=null&&c.name().equals("Broken Everything")&&ready&&!fixed)return pick(a,"Fix it","Visible optional objective button");
-  if(c==null&&fixed&&!undiagnosed&&n>0&&asleep&&a.contains("Stitches"))return out("Stitches","Explicit completed objective; close remaining incisions");
+  if(c==null&&fixed&&!undiagnosed){
+   if(s>0&&n>=(tough?2:1)&&asleep&&a.contains("Pins"))return out("Pins","Repair confirmed shattered bone after objective");
+   if(n>0&&asleep&&s<=0&&a.contains("Stitches"))return out("Stitches","Explicit completed objective; close remaining incisions");
+   if(n==0&&b>0&&a.contains("Splint")&&!tough)return out("Splint","Finish remaining confirmed bone repair");
+   if(n==0&&bleed&&a.contains("Stitches"))return out("Stitches","Finish remaining bleeding");
+   if(n==0&&temp>100.4)return pick(a,lab?"Antibiotics":"Lab Kit","Finish temperature objective");
+   if(n==0)return out("Check completion","Main objective repaired; verify final outcome");
+  }
   if(c==null){
    // Stabilize the observed fever after a successful lab before selecting the next diagnostic test.
    if(lab&&a.contains("Antibiotics")&&(temp>=100.4&&rising||fast&&temp>=100))return out("Antibiotics","Diagnostic reasoning: lab unlocked infection treatment; address rising fever");
