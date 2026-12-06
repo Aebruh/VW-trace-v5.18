@@ -20,6 +20,21 @@ public final class FieldRepair {
   while(m.find())m.appendReplacement(b,Matcher.quoteReplacement(digits(m.group(1))+" "+m.group(2).trim()));m.appendTail(b);
   return b.toString();
  }
+ /** Merge only independently observed missing fields from the same frame. */
+ static String mergeMissing(String raw,String extra){
+  String r=Engine.flat(normalize(raw)),e=Engine.flat(normalize(extra));
+  StringBuilder out=new StringBuilder(raw);
+  if(Engine.pulse(r).isEmpty()&&!Engine.pulse(e).isEmpty())out.append("\nPulse: ").append(Engine.pulse(e));
+  if(Engine.status(r).isEmpty()&&!Engine.status(e).isEmpty())out.append("\nStatus: ").append(Engine.status(e));
+  if(Engine.temp(r).isEmpty()&&!Engine.temp(e).isEmpty())out.append("\nTemp: ").append(Engine.temp(e));
+  if(Engine.inc(r).isEmpty()&&!Engine.inc(e).isEmpty())out.append("\nIncisions: ").append(Engine.inc(e));
+  if(e.contains("bones")&&r.contains("bones")){
+   String b=Engine.get(e,"(\\d+)\\s+broken"),sh=Engine.get(e,"(\\d+)\\s+shattered");
+   if(!b.isEmpty()&&Engine.get(r,"(\\d+)\\s+broken").isEmpty())out.append("\n").append(b).append(" broken");
+   if(!sh.isEmpty()&&Engine.get(r,"(\\d+)\\s+shattered").isEmpty())out.append("\n").append(sh).append(" shattered");
+  }
+  return normalize(out.toString());
+ }
  static String digits(String s){return s.replace('O','0').replace('o','0').replace('I','1').replace('l','1').replace('|','1');}
  public static void main(String[]args){
   String a=Engine.flat(normalize("Pu lse: Strong\nStatus: Awake\nTemp: IOI\nIncisi ons: O\nBones: 2 bro ken, l shatt ered"));
@@ -28,6 +43,10 @@ public final class FieldRepair {
   if(!Engine.temp(b).equals("98.84")||!Engine.status(b).equals("unconscious"))throw new AssertionError(b);
   if(!Engine.temp(normalize("Temp: unreadable")).isEmpty())throw new AssertionError("invented field");
   String c=Engine.flat(normalize("Bones: 0broken,4shattered"));if(!Engine.get(c,"(\\d+)\\s+shattered").equals("4"))throw new AssertionError(c);
-  System.out.println("4 field repair assertions passed");
+  String merged=Engine.flat(mergeMissing("Pulse: Strong\nIncisions: 4","Pulse: Weak\nStatus: Unconscious\nTemp: 98.84\nIncisions: 2"));
+  if(!Engine.pulse(merged).equals("strong")||!Engine.status(merged).equals("unconscious")||!Engine.temp(merged).equals("98.84")||!Engine.inc(merged).equals("4"))throw new AssertionError(merged);
+  String no=mergeMissing("Status: Awake","random text 999");
+  if(!Engine.pulse(Engine.flat(no)).isEmpty()||!Engine.temp(Engine.flat(no)).isEmpty())throw new AssertionError(no);
+  System.out.println("6 field repair assertions passed");
  }
 }
