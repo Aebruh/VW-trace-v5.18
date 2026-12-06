@@ -5,7 +5,7 @@ import java.util.*;
 /** Recognize labels, isolate a unique game target, and find its visual tile. */
 public final class ToolTarget {
  static String exact(String raw){
-  String t=Engine.flat(LayoutReader.expand(raw)).trim().replaceAll("[.…]+$","").trim();
+  String t=Engine.flat(LayoutReader.expand(raw)).trim().replaceAll("[.!?…]+$","").trim();
   for(String tool:Engine.TOOLS)if(t.equals(tool.toLowerCase(Locale.ROOT)))return tool;
   for(String[] a:LayoutReader.ALIASES)if(t.equals(a[0]))return a[1];
   return "";
@@ -34,7 +34,7 @@ public final class ToolTarget {
   }
   if(hits.size()!=1)return null;
   Rect label=hits.get(0);
-  if(tool.equals("Fix it"))return new PointF(label.exactCenterX(),label.exactCenterY());
+
   int w=image.getWidth(),h=image.getHeight();int[] pixels=new int[w*h];image.getPixels(pixels,0,w,0,0,w,h);
   TileGeometry.Box box=TileGeometry.locate((x,y)->pixels[y*w+x],w,h,new TileGeometry.Box(label.left,label.top,label.right,label.bottom),top);
   return box==null?null:new PointF(box.cx(),box.cy());
