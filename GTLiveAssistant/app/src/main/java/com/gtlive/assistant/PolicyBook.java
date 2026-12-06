@@ -5,7 +5,7 @@ import java.util.*;
  * are intentionally not exact positions. Only visited state/action pairs
  * are stored; uncertain/unseen positions fall back to V27 search. */
 public final class PolicyBook {
- static final int MAGIC=0x47545029;
+ static final int MAGIC=0x47545031;
  static final int MIN_VISITS=24;
  static final int MAX_STATES=250000;
  public static final PolicyBook GLOBAL=new PolicyBook();
@@ -36,7 +36,6 @@ public final class PolicyBook {
   var legal=sim.policyLegal();if(legal.isEmpty())return "";
   var x=sim.state().patient();var r=sim.setup.rules();
   String baseline=sim.baseline();if(baseline.isEmpty())return "";
-  if(!train&&TacticalPlanner.head(sim.setup.diagnosis())&&sim.setup.fail()<=TacticalPlanner.MAX_EXPERT_FAIL&&sim.setup.modifiers()==0)return TacticalPlanner.choose(sim);
   // Never explore over a final emergency opportunity or mandatory visibility.
   if(x.heart()>0||x.sight()==2||x.blood()<=18||!sim.state().diagnosed())return baseline;
   Key k=key(x,r,sim.state().diagnosed());
