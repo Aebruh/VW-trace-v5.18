@@ -12,6 +12,10 @@ public final class FocusedFields {
    if(!first.isSuccessful())return Tasks.forException(first.getException()==null?new IllegalStateException("OCR failed"):first.getException());
    Text result=first.getResult();GrowpediaPanel.Panel web=GrowpediaPanel.read(result,original);if(web!=null)return Tasks.forResult(new Observation(result,web.raw()));String raw=ReasoningSupervisor.recoverStatus(LayoutReader.read(result),"");
    String flat=Engine.flat(raw);
+   // Avoid expensive secondary OCR on unrelated screens. A partial native
+   // panel can still be recovered from its title or multiple patient fields.
+   int anchors=(Engine.pulse(flat).isEmpty()?0:1)+(Engine.status(flat).isEmpty()?0:1)+(Engine.inc(flat).isEmpty()?0:1)+(Engine.temp(flat).isEmpty()?0:1);
+   if(!Engine.nativeTitle(flat)&&!flat.contains("give up")&&anchors<2)return Tasks.forResult(new Observation(result,raw));
    boolean needStatus=Engine.status(flat).isEmpty(),needInc=!FieldRepair.validIncision(Engine.inc(flat)),needPulse=Engine.pulse(flat).isEmpty(),needTemp=Engine.temp(flat).isEmpty();
    boolean needBones=flat.contains("bones")&&(Engine.get(flat,"(\\d+)\\s+broken").isEmpty()&&Engine.get(flat,"(\\d+)\\s+shattered").isEmpty()||flat.contains("shattered")&&Engine.get(flat,"(\\d+)\\s+shattered").isEmpty());
    if(!needStatus&&!needInc&&!needBones&&!needPulse&&!needTemp)return Tasks.forResult(new Observation(result,raw));
