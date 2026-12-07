@@ -63,7 +63,7 @@ public final class SurgeryTablebase {
   short[] d=new short[N];for(int i=0;i<N;i++)d[i]=(short)v[i];return d;
  }
  synchronized short[] table(Profile p){int id=p.id();if(distances[id]==null)distances[id]=generate(p);return distances[id];}
- public int value(Profile p,State s){return !s.valid()?INF:table(p)[s.id()]&0xffff;}
+ public int value(Profile p,State s){return p==null||p.depth()<0||p.depth()>5||s==null||!s.valid()?INF:table(p)[s.id()]&0xffff;}
  public List<Edge> ranked(Profile p,State s){
   List<Edge> a=edges(p,s);a.removeIf(e->value(p,e.next)>=INF);
   a.sort(Comparator.comparingInt((Edge e)->e.cost+value(p,e.next)).thenComparing(Edge::action));return a;
@@ -76,7 +76,7 @@ public final class SurgeryTablebase {
  public synchronized void load(InputStream in)throws IOException{
   DataInputStream d=new DataInputStream(new BufferedInputStream(in));
   if(d.readInt()!=MAGIC||d.readInt()!=N||d.readInt()!=PROFILES)throw new IOException("Invalid tablebase format");
-  short[][] loaded=new short[PROFILES][N];for(short[] row:loaded)for(int i=0;i<N;i++)row[i]=d.readShort();
+  short[][] loaded=new short[PROFILES][N];for(short[] row:loaded)for(int i=0;i<N;i++){int value=d.readUnsignedShort();if(value>INF)throw new IOException("Invalid structural cost");row[i]=(short)value;}
   if(d.read()!=-1)throw new IOException("Unexpected tablebase data");
   for(int i=0;i<PROFILES;i++)distances[i]=loaded[i];
  }
