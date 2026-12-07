@@ -4,6 +4,7 @@ import java.util.Set;
 public final class StableAdvice {
  private String shown="",pending="",state="";
  private final KnowledgePlanner brain=new KnowledgePlanner();
+ private final LiveStateGuard liveGuard=new LiveStateGuard();
  private final TacticalPlanner.Sedation sedation=new TacticalPlanner.Sedation();
  private String autoReason="";
  private MoveEvaluator.Result lastEvaluation;
@@ -13,7 +14,7 @@ public final class StableAdvice {
  private long pendingSince=0;
  public boolean needsConfirmation(){return votes>0;}
  public void resetDisplay(){shown="";pending="";state="";votes=0;pendingSince=0;}
- public void reset(){resetDisplay();brain.reset();sedation.reset();autoReason="";lastEvaluation=null;}
+ public void reset(){resetDisplay();brain.reset();sedation.reset();liveGuard.reset();autoReason="";lastEvaluation=null;}
  static String signature(String raw,boolean green){
   String t=Engine.norm(raw).replaceAll("\\s+"," ");
   String pulse=Engine.pulse(t);
@@ -29,6 +30,13 @@ public final class StableAdvice {
   return pulse+"|"+status+"|"+inc+"|"+site+"|"+bones+"|"+green+"|"+ready+"|"+heat+"|"+last+"|"+Engine.rapid(t)+"|"+Engine.fast(t)+"|"+Engine.blind(t)+"|"+String.valueOf(GameKnowledge.identify(t)==null?"unknown":GameKnowledge.identify(t).name());
  }
  public String nextAuto(String raw,boolean green){
+  String prepared=liveGuard.prepare(raw,green);
+  String proposed=nextAutoCore(prepared,green);
+  String guarded=liveGuard.guard(prepared,proposed,green);
+  if(!guarded.equals(proposed))autoReason="Live state guard: "+liveGuard.why;
+  return guarded;
+ }
+ private String nextAutoCore(String raw,boolean green){
   raw=ReasoningSupervisor.recoverStatus(raw,"");
   KnowledgePlanner.Context prior=brain.context();
   String observed=brain.next(raw,green,true);
