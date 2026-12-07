@@ -30,6 +30,14 @@ public final class StableAdvice {
   return pulse+"|"+status+"|"+inc+"|"+site+"|"+bones+"|"+green+"|"+ready+"|"+heat+"|"+last+"|"+Engine.rapid(t)+"|"+Engine.fast(t)+"|"+Engine.blind(t)+"|"+String.valueOf(GameKnowledge.identify(t)==null?"unknown":GameKnowledge.identify(t).name());
  }
  public String nextAuto(String raw,boolean green){
+  String t=Engine.flat(FieldRepair.normalize(raw));
+  if(Engine.nativeTitle(t)&&!LiveStateGuard.terminal(t)){
+   int n=LiveStateGuard.incision(t);
+   if(n>12){
+    autoReason="Implausible incision reading; independent observation required";
+    return "Reading incisions";
+   }
+  }
   String prepared=liveGuard.prepare(raw,green);
   String proposed=nextAutoCore(prepared,green);
   String guarded=liveGuard.guard(prepared,proposed,green);
