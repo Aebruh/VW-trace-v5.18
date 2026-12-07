@@ -56,7 +56,13 @@ final class ObservationEvidence {
  static int pulseRank(String s){return switch(s){case "extremely weak"->0;case "weak"->1;case "steady"->2;case "strong"->3;default->-1;};}
  static boolean lower(String a,String b){try{return Double.parseDouble(b)<Double.parseDouble(a)-.005;}catch(Exception ignored){return false;}}
  static String marker(String s,String label){return Engine.get(s,";"+label+"=([a-z_]+)");}
- static boolean markerChanged(String[]a,String[]b,String label){String x=marker(a[9],label),y=marker(b[9],label);return !x.isEmpty()&&!y.isEmpty()&&!x.equals(y);}
+ static boolean markerChanged(String[]a,String[]b,String label){
+  String x=marker(a[9],label),y=marker(b[9],label);
+  // An absent warning is not automatically a resolved warning. Require an
+  // explicitly observed improvement; otherwise use fresh receipt/stock.
+  if(label.equals("sight"))return x.equals("blocked")&&y.equals("reduced");
+  return x.equals("rapid")&&(y.equals("medium")||y.equals("slow"))||x.equals("medium")&&y.equals("slow");
+ }
  static boolean belongs(String action,String f){
   return switch(action){
    case "Scalpel" -> f.equals("you made")||f.startsWith("scalpel_")||f.equals("overcut");
@@ -112,6 +118,11 @@ final class ObservationEvidence {
   check(!responseFor("Scalpel",a,a.replace("|2|98","|1|98")),"wrong incision direction");
   check(responseFor("Pins",a,a.replace("you made an incision",";receipt=pins_fail")),"pin failure feedback");
   check(!responseFor("Splint",a,a.replace("you made an incision",";receipt=pins_fail")),"wrong tool failure feedback");
-  System.out.println("20 observation-progress and action-response evidence checks passed");
+  String blind=a.replace("you made an incision",";sight=blocked;bleed=rapid");
+  check(!responseFor("Sponge",blind,blind.replace("blocked","not_reported")),"missing sight warning is not success");
+  check(!responseFor("Clamp",blind,blind.replace("rapid","not_reported")),"missing bleeding warning is not success");
+  check(responseFor("Clamp",blind,blind.replace("rapid","slow")),"observed bleeding improvement");
+  check(responseFor("Sponge",blind,blind.replace("blocked","reduced")),"observed visibility improvement");
+  System.out.println("24 observation-progress and action-response evidence checks passed");
  }
 }
