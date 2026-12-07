@@ -69,7 +69,10 @@ public final class StableAdvice {
   String recovery=FailureRecovery.recommend(prepared,proposed);
   if(!recovery.equals(proposed))autoReason="Observed skill failure: stabilize complication before repair";
   String guarded=liveGuard.guard(prepared,recovery,green);
-  if(guarded.equals("Anesthetic")&&Engine.nativeTitle(t)&&Engine.status(t).equals("near coma")){autoReason="Observed near coma; do not add anesthesia";return "Reading status";}
+  if(guarded.equals("Anesthetic")&&Engine.nativeTitle(t)&&!sedation.canRefresh()){
+   autoReason="Anesthesia not authorized by verified waking status and sedation history";
+   return "Check sedation";
+  }
   if(!guarded.equals(recovery))autoReason="Live state guard: "+liveGuard.why;
   return guarded;
  }
