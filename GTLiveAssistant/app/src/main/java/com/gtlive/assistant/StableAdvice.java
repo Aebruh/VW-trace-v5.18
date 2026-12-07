@@ -58,9 +58,16 @@ public final class StableAdvice {
     return "Reading incisions";
    }
   }
+  if(Engine.nativeTitle(t)&&!LiveStateGuard.terminal(t)){
+   var diagnosis=GameKnowledge.identify(t);
+   if(LiveStateGuard.fresh(t,Engine.available(raw))||diagnosis!=null&&liveGuard.known!=null&&diagnosis!=liveGuard.known){
+    brain.reset();sedation.reset();liveGuard.reset();
+   }
+  }
   String prepared=liveGuard.prepare(raw,green);
   String proposed=nextAutoCore(prepared,green);
   String guarded=liveGuard.guard(prepared,proposed,green);
+  if(guarded.equals("Anesthetic")&&Engine.nativeTitle(t)&&Engine.status(t).equals("near coma")){autoReason="Observed near coma; do not add anesthesia";return "Reading status";}
   if(!guarded.equals(proposed))autoReason="Live state guard: "+liveGuard.why;
   return guarded;
  }
