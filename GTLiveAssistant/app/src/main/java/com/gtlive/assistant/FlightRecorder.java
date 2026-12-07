@@ -9,7 +9,7 @@ final class FlightRecorder {
  final File file; final String session=UUID.randomUUID().toString();final long start=System.nanoTime();
  private long seq,lastFrameMs=-9999,lastWaitMs=-9999;private String lastFrame="",lastWait="",state="";private boolean green,auto,active;
  private boolean failed;
- FlightRecorder(File file){this.file=file;event("session_start","","legacy_live_planner");}
+ FlightRecorder(File file){this.file=file;event("session_start","","v38_weighted_live_guard");}
  static String tool(String a){return a!=null&&Arrays.asList(Engine.TOOLS).contains(a)?a:"";}
  static String reason(String s){
   if(s==null)return "unknown";
