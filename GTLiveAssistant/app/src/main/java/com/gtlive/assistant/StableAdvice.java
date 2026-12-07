@@ -16,8 +16,8 @@ public final class StableAdvice {
  private int votes=0;
  private long pendingSince=0;
  public boolean needsConfirmation(){return votes>0;}
- public void resetDisplay(){shown="";pending="";state="";votes=0;pendingSince=0;memoRaw=memoAction=memoReason="";memoAt=0;}
- public void reset(){resetDisplay();brain.reset();sedation.reset();liveGuard.reset();autoReason="";lastEvaluation=null;}
+ public synchronized void resetDisplay(){shown="";pending="";state="";votes=0;pendingSince=0;memoRaw=memoAction=memoReason="";memoAt=0;}
+ public synchronized void reset(){resetDisplay();brain.reset();sedation.reset();liveGuard.reset();autoReason="";lastEvaluation=null;}
  static String signature(String raw,boolean green){
   String t=Engine.norm(raw).replaceAll("\\s+"," ");
   String pulse=Engine.pulse(t);
@@ -32,7 +32,7 @@ public final class StableAdvice {
   int heat=(int)Math.floor(Double.parseDouble(temp)/2);
   return pulse+"|"+status+"|"+inc+"|"+site+"|"+bones+"|"+green+"|"+ready+"|"+heat+"|"+last+"|"+Engine.rapid(t)+"|"+Engine.fast(t)+"|"+Engine.blind(t)+"|"+String.valueOf(GameKnowledge.identify(t)==null?"unknown":GameKnowledge.identify(t).name());
  }
- public String nextAuto(String raw,boolean green){
+ public synchronized String nextAuto(String raw,boolean green){
   long now=System.nanoTime();
   // Identical current-frame evidence can reuse a recent recommendation.
   // It never reuses a decision across different recognized observations.
@@ -64,17 +64,33 @@ public final class StableAdvice {
     brain.reset();sedation.reset();liveGuard.reset();
    }
   }
+  if(Engine.nativeTitle(t))sedation.observe(raw);
   String prepared=liveGuard.prepare(raw,green);
   String proposed=nextAutoCore(prepared,green);
   String recovery=FailureRecovery.recommend(prepared,proposed);
   if(!recovery.equals(proposed))autoReason="Observed skill failure: stabilize complication before repair";
-  String guarded=liveGuard.guard(prepared,recovery,green);
-  if(guarded.equals("Anesthetic")&&Engine.nativeTitle(t)&&!sedation.canRefresh()){
-   autoReason="Anesthesia not authorized by verified waking status and sedation history";
-   return "Check sedation";
+  // Apply the same restrictions to actual tools and requests to locate
+  // missing tools. Recovery must not bypass the safety layer.
+  String requested=recovery.startsWith("Find ")&&java.util.Arrays.asList(Engine.TOOLS).contains(recovery.substring(5))?recovery.substring(5):recovery;
+  String guarded=liveGuard.guard(prepared,requested,green);
+  if(!guarded.equals(requested))autoReason="Live state guard: "+liveGuard.why;
+  if(Engine.nativeTitle(t)&&!LiveStateGuard.terminal(t)){
+   String tool=guarded.startsWith("Find ")?guarded.substring(5):guarded;
+   String observedStatus=Engine.status(t);
+   if(tool.equals("Anesthetic")&&(!observedStatus.equals(sedation.status)||!sedation.canRefresh())){
+    autoReason="Anesthesia blocked: no verified safe sedation window";
+    return "Check sedation";
+   }
+   if(tool.equals("Scalpel")&&(!java.util.Set.of("unconscious","unconsious","near coma").contains(observedStatus)||Engine.inc(t).isEmpty())){
+    autoReason="Cut blocked: verified sedation and incision count required";
+    return "Reading status";
+   }
+   if(tool.equals("Fix it")&&brain.context().fixed()){
+    autoReason="Repair already reported complete";
+    return "Check completion";
+   }
   }
-  if(!guarded.equals(recovery))autoReason="Live state guard: "+liveGuard.why;
-  return guarded;
+  return java.util.Arrays.asList(Engine.TOOLS).contains(guarded)&&!Engine.available(prepared).contains(guarded)?"Find "+guarded:guarded;
  }
  private String nextAutoCore(String raw,boolean green){
   raw=ReasoningSupervisor.recoverStatus(raw,"");
@@ -82,7 +98,6 @@ public final class StableAdvice {
   String observed=brain.next(raw,green,true);
   if(observed.equals("Case ended")){reset();return observed;}
   boolean tracked=Engine.nativeTitle(Engine.flat(raw));
-  if(tracked)sedation.observe(raw);
   HybridSolver.Choice choice=HybridSolver.recommend(raw,prior,brain.context(),green,tracked?sedation:null);
   if(choice!=null){lastEvaluation=null;autoReason=choice.explanation();return choice.action();}
   String candidate=brain.next(raw,green);
