@@ -179,6 +179,15 @@ public final class HybridSolver {
   // only while the native panel is complete, there is no green incision,
   // and the actual scalpel is available. Do not presume an unlocked repair.
   int required=tough?Math.max(2,depth):depth;
+  // A lost tool label is not a reason to reverse structural progress.
+  // On a calm, diagnosed patient with unfinished access, ask perception
+  // to recover the required tool rather than opening and closing in a loop.
+  if(nativeGame&&phase==0&&n<required&&!green&&
+     (status.equals("unconscious")||status.equals("near coma"))&&pulse.equals("strong")&&
+     Double.parseDouble(temp)<=100.4&&!Engine.rising(t)&&!Engine.blind(t)&&
+     !t.contains("hard to see")&&!t.contains("harder to see")&&!t.contains("losing blood")&&
+     !t.contains("nasty scar")&&!t.contains("hyperactive")&&!a.contains("Scalpel"))
+   return new Choice("Find Scalpel",0,"Required access incomplete; recover missing tool label");
   if(phase==0&&n>=required&&button){
    if(nativeGame&&Engine.nativeComplete(raw)&&!green&&a.contains("Scalpel")&&n<Math.min(6,required+1)&&depth<5)depth++;
    else {
