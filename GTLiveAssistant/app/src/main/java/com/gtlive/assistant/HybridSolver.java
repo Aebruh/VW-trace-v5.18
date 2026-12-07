@@ -212,7 +212,7 @@ public final class HybridSolver {
   String rate=Engine.get(t,"skill\\s*fail\\s*\\(?\\s*(\\d+(?:\\.\\d+)?)\\s*%");
   double fail=t.contains("train-e")?0:rate.isEmpty()?.12:Math.max(.02,Math.min(.95,Double.parseDouble(rate)/100.0/(sight==1?5:1)));
   Rules r=new Rules(new SurgeryTablebase.Profile(depth,tough,button),hyper,Engine.fast(t),t.contains("antibiotic-resistant")||t.contains("antibiotic resistance"),fail,c,t.contains("hemophiliac"),t.contains("absolutely filthy"),t.contains("vicious"));
-  Choice choice=nativeGame?LiveRiskPolicy.solve(x,r,a):SurvivalSearch.solve(x,r,a);
+  Choice choice=nativeGame?PatternPolicy.recommend(x,r,a):SurvivalSearch.solve(x,r,a);
   if(choice!=null)return choice;
   if(x.won())return new Choice("Check completion",0,"All observed objectives satisfied");
   // Preserve the physical pin prerequisite even if the visible label is lost.
