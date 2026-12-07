@@ -23,3 +23,8 @@ jobs:
           p=GTLiveAssistant/app/src/main/java/com/gtlive/assistant
           javac -cp /tmp/expert-v1 -d /tmp/expert-v1 "$p/PracticePerceptionV1.java" "$p/PracticePerceptionV1Audit.java"
           java -cp /tmp/expert-v1 com.gtlive.assistant.PracticePerceptionV1Audit
+      - name: Evaluate synthetic offline practice image crops
+        run: |
+          p=GTLiveAssistant/offline
+          javac -d /tmp/expert-v1 "$p/PracticeCropMatcher.java" "$p/PracticeCropMatcherAudit.java"
+          java -Djava.awt.headless=true -cp /tmp/expert-v1 PracticeCropMatcherAudit
