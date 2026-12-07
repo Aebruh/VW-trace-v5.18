@@ -1,7 +1,7 @@
-name: V38 live policy regression checks
+name: V39 observation validation
 on:
   push:
-    branches: [gt-live-assistant-v38]
+    branches: [gt-live-assistant-v39-validation]
     paths: ['GTLiveAssistant/**', '.github/workflows/gt-flight-recorder.yml']
   workflow_dispatch:
 permissions:
@@ -35,6 +35,6 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: GT-V38-Live-Policy-APK
+          name: GT-V39-Validation-APK
           path: GTLiveAssistant/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
