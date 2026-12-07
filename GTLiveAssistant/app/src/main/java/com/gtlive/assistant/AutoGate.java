@@ -14,9 +14,18 @@ public final class AutoGate {
   boolean failedShock=action.equals("Defibrillator")&&state.contains("heart stopped")&&state.contains("electrocuted yourself");
   boolean retry=unchanged&&action.equals(lastAction)&&repeats==0&&(failedShock&&now-sentAt>=350||(action.equals("Fix it")||action.equals("Ultrasound"))&&now-sentAt>=1800);
   if(unchanged&&!retry){invalidate();return false;}
-  if(!action.equals(pending)||now-pendingAt>1800||Math.abs(x-px)>16||Math.abs(y-py)>16){pending=action;pendingState=state;px=x;py=y;votes=1;pendingAt=now;return false;}
+  if(!action.equals(pending)||!compatible(action,pendingState,state)||now-pendingAt>1800||Math.abs(x-px)>16||Math.abs(y-py)>16){pending=action;pendingState=state;px=x;py=y;votes=1;pendingAt=now;return false;}
   if(++votes<2)return false;
   repeats=retry?repeats+1:0;lastState=state;lastAction=action;sentAt=now;waiting=true;pending="";votes=0;return true;
+ }
+ static boolean compatible(String action,String first,String second){
+  if(!java.util.Set.of("Scalpel","Stitches","Pins","Splint").contains(action))return true;
+  String[] a=first.split("\\|",-1),b=second.split("\\|",-1);
+  if(a.length<10||b.length<10)return first.equals(second);
+  // Confirm the fields on which structural actions depend. Do not require
+  // identical tool-list OCR, temperature formatting or arbitrary feedback.
+  for(int i:new int[]{0,2,3,4,6,7})if(!a[i].equals(b[i]))return false;
+  return FieldRepair.validIncision(b[4]);
  }
  public void invalidate(){pending="";votes=0;pendingAt=0;}
  public void softMiss(long now){if(now-pendingAt>1800)invalidate();}
@@ -26,6 +35,7 @@ public final class AutoGate {
  public static String fingerprint(String raw){
   String t=Engine.flat(FieldRepair.normalize(raw));
   String p=Engine.pulse(t),s=Engine.status(t),n=Engine.inc(t),temp=Engine.temp(t);
+  if(!n.isEmpty()&&!FieldRepair.validIncision(n))return "";
   if(n.isEmpty()&&(p.isEmpty()||s.isEmpty())||p.isEmpty()&&s.isEmpty()&&temp.isEmpty())return "";
   String b=Engine.get(t,"(\\d+)\\s+broken"),sh=Engine.get(t,"(\\d+)\\s+shattered");
   String feedback=Engine.get(t,"((?:you\\s+(?:made|mopped|stitched|splinted|scanned|sanitized|disinfected|used|fixed|pinned|gave|applied|failed|performed)|the patient falls into)[^.]{0,90})");
@@ -57,6 +67,9 @@ public final class AutoGate {
   g.offer("Defibrillator",failed,100,100,23000);if(!g.offer("Defibrillator",failed,100,100,23100))throw new AssertionError("first shock");
   if(g.offer("Defibrillator",failed,100,100,23500)||!g.offer("Defibrillator",failed,100,100,23600))throw new AssertionError("bounded emergency recovery");
   if(g.offer("Defibrillator",failed,100,100,24000)||g.offer("Defibrillator",failed,100,100,24100))throw new AssertionError("do not blindly repeat unchanged emergency");
-  System.out.println("16 tap-gate behavior checks passed");
+  g.reset();String zero="Nose Job|0|strong|unconscious|0|98.6|||clean|";String one="Nose Job|0|strong|unconscious|1|98.6|||clean|";
+  if(g.offer("Stitches",one,100,100,25000)||g.offer("Stitches",zero,100,100,25100))throw new AssertionError("contradictory structural state");
+  if(!fingerprint("Surg-E\nPulse: Strong Status: Unconscious\nTemp: 98.6\nIncisions: 175").isEmpty())throw new AssertionError("invalid incision fingerprint");
+  System.out.println("18 tap-gate behavior checks passed");
  }
 }
