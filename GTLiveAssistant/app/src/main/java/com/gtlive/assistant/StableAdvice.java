@@ -7,13 +7,16 @@ public final class StableAdvice {
  private final LiveStateGuard liveGuard=new LiveStateGuard();
  private final TacticalPlanner.Sedation sedation=new TacticalPlanner.Sedation();
  private String autoReason="";
+ private String memoRaw="",memoAction="",memoReason="";private boolean memoGreen;
+ private long memoAt;
+ long memoHits=0,computed=0;
  private MoveEvaluator.Result lastEvaluation;
  public MoveEvaluator.Result lastEvaluation(){return lastEvaluation;}
  public String reason(){return autoReason.isEmpty()?brain.reason():autoReason;}
  private int votes=0;
  private long pendingSince=0;
  public boolean needsConfirmation(){return votes>0;}
- public void resetDisplay(){shown="";pending="";state="";votes=0;pendingSince=0;}
+ public void resetDisplay(){shown="";pending="";state="";votes=0;pendingSince=0;memoRaw=memoAction=memoReason="";memoAt=0;}
  public void reset(){resetDisplay();brain.reset();sedation.reset();liveGuard.reset();autoReason="";lastEvaluation=null;}
  static String signature(String raw,boolean green){
   String t=Engine.norm(raw).replaceAll("\\s+"," ");
@@ -30,6 +33,17 @@ public final class StableAdvice {
   return pulse+"|"+status+"|"+inc+"|"+site+"|"+bones+"|"+green+"|"+ready+"|"+heat+"|"+last+"|"+Engine.rapid(t)+"|"+Engine.fast(t)+"|"+Engine.blind(t)+"|"+String.valueOf(GameKnowledge.identify(t)==null?"unknown":GameKnowledge.identify(t).name());
  }
  public String nextAuto(String raw,boolean green){
+  long now=System.nanoTime();
+  // Identical current-frame evidence can reuse a recent recommendation.
+  // It never reuses a decision across different recognized observations.
+  if(!memoAction.isEmpty()&&memoGreen==green&&raw.equals(memoRaw)&&now-memoAt<750_000_000L){memoHits++;autoReason=memoReason;return memoAction;}
+  computed++;
+  String action=computeAuto(raw,green);
+  if(java.util.Arrays.asList(Engine.TOOLS).contains(action)&&!LiveStateGuard.terminal(Engine.flat(raw))){memoRaw=raw;memoGreen=green;memoAction=action;memoReason=reason();memoAt=now;}
+  else{memoRaw=memoAction=memoReason="";memoAt=0;}
+  return action;
+ }
+ private String computeAuto(String raw,boolean green){
   String t=Engine.flat(FieldRepair.normalize(raw));
   if(Engine.nativeTitle(t)&&!LiveStateGuard.terminal(t)){
    int n=LiveStateGuard.incision(t);
