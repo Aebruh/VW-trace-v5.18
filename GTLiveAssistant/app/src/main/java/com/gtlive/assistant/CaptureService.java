@@ -47,7 +47,7 @@ public class CaptureService extends Service {
    if(!target.isEmpty()&&ToolTarget.artwork(result,source,target)!=null){raw=raw+"\n"+target;answer=stability.nextAuto(raw,green);}
   }
   if(flight!=null)flight.frame(raw,green,true,answer,stability.reason());
-  observeAuto(result,source,raw,answer,frameX,frameY,frameW,frameH,screenW,screenH,token,now);
+  observeAuto(result,source,raw,answer,green,frameX,frameY,frameW,frameH,screenW,screenH,token,now);
  }else {answer=stability.next(raw,green,SystemClock.elapsedRealtime());if(flight!=null)flight.frame(raw,green,false,answer,stability.reason());}}else if(flat.contains("surgery failed")||flat.contains("surgery successful")||flat.contains("surgery complete")){if(flight!=null)flight.terminal(raw);stability.reset();misses=0;answer="Case ended";if(autoEnabled)main.post(()->disableAuto("Case ended"));}else{misses++;stability.resetDisplay();answer="Locating panel";if(autoEnabled)main.post(()->unresolvedAuto("Panel not found",token));}}if(autoEnabled&&answer.equals("OCR failed"))main.post(()->unresolvedAuto("OCR failed",token));boolean stalled=answer.startsWith("Reading")||answer.startsWith("Find ")||answer.equals("Locating panel")||answer.equals("OCR failed")||answer.equals("Check completion");recognitionRetries=stalled||autoEnabled&&autoRecovering?Math.min(999,recognitionRetries+1):0;if(stalled&&recognitionRetries>=6)answer=(autoEnabled?"Auto: ":"Unresolved: ")+answer;publish(answer+" · "+(SystemClock.elapsedRealtime()-now)+"ms"+(explain&&!stability.reason().isEmpty()?" | "+stability.reason():""));}}finally{if(input!=source)input.recycle();if(source!=out)source.recycle();out.recycle();busy.set(false);}});
  }catch(Exception e){busy.set(false);hasHash=false;if(editor==null)editing=false;publish("Check capture / OCR");}}
 
@@ -95,7 +95,7 @@ public class CaptureService extends Service {
   // Keep the opt-in session armed. A timeout is not permission to repeat an unverified tap.
   autoPhase=why.startsWith("Unable to locate")?"LOCATE: "+why:why.startsWith("Waiting")?"VERIFY: "+why:why.startsWith("Reading")||why.startsWith("Find")?"EVIDENCE: "+why:"RECOVERY: "+why;
  }
- void observeAuto(Text result,Bitmap image,String raw,String action,int x,int y,int cw,int ch,int sw,int sh,int token,long frameTime){
+ void observeAuto(Text result,Bitmap image,String raw,String action,boolean green,int x,int y,int cw,int ch,int sw,int sh,int token,long frameTime){
   if(action.equals("Case ended")){main.post(()->{if(token==autoToken)disableAuto("Case ended");});return;}
   String fingerprint=AutoGate.fingerprint(raw);
   if(!Engine.available(raw).contains(action)||fingerprint.isEmpty()){
@@ -123,7 +123,7 @@ public class CaptureService extends Service {
    autoRecovering=false;autoButton.setText("Auto ON");autoButton.setBackgroundColor(0xff146c43);
    if(gesturePending){autoPhase="TAP: awaiting gesture completion";if(flight!=null)flight.waitFor("Waiting for gesture completion");return;}
    if(!gate.offer(action,fingerprint,tx,ty,now)){boolean waiting=gate.waitingFor(fingerprint);autoPhase=waiting?"VERIFY: waiting for changed state":"TARGET: "+action+" located; confirming";if(flight!=null)flight.waitFor(waiting?"Waiting for changed game state":"Confirming target");if(gate.timedOut(now))unresolvedAuto("Waiting for changed game state",token);return;}
-   if(flight!=null)flight.event("tap_requested",action,"dispatch");gesturePending=true;autoPhase="TAP: "+action+" @ "+Math.round(tx)+","+Math.round(ty);
+   if(flight!=null)flight.requested(raw,green,action);gesturePending=true;autoPhase="TAP: "+action+" @ "+Math.round(tx)+","+Math.round(ty);
    boolean accepted=service.tap(autoSession,new PointF(tx,ty),new Rect(x,y,x+cw,y+ch),ok->{if(flight!=null)flight.event("gesture_result",action,ok?"completed":"cancelled");if(token!=autoToken)return;gesturePending=false;if(!ok)unresolvedAuto("Gesture cancelled; verify state",token);else autoPhase="VERIFY: gesture completed; checking result";});
    if(!accepted){if(flight!=null)flight.event("gesture_result",action,"rejected");gesturePending=false;gate.rejected();unresolvedAuto("Gesture not accepted",token);}
   });
