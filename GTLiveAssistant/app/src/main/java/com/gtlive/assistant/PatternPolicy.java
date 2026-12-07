@@ -26,6 +26,13 @@ final class PatternPolicy {
   if(x.blood()>=90)a.remove("Transfusion");
   if(x.s()==0)a.remove("Pins");if(x.b()==0)a.remove("Splint");
   if(a.isEmpty())return "";
+  // When an observed bone objective is accessible and the patient is calm,
+  // finish pinning before closing even a surplus incision. Closing first
+  // can require re-opening and wastes anesthesia and recovery turns.
+  if(x.s()>0&&x.n()>=r.profile().gate()&&x.sleep()>2&&
+     x.blood()>=90&&x.bleed()==0&&x.sight()==0&&x.heat()<=1004&&
+     !r.fast()&&!r.hyper()&&(x.phase()!=0||x.n()>=r.profile().required())&&
+     a.contains("Pins"))return "Pins";
   String route=structural(x,r,a);
   String best="";double max=Double.NEGATIVE_INFINITY;
   for(String tool:a){double score=LiveRiskPolicy.score(x,r,tool,route,weights);
