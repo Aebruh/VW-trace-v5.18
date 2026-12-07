@@ -13,7 +13,7 @@ public final class TacticalPlanner {
    hyper=t.contains("hyperactive");int cap=hyper?8:15,add=hyper?4:9;
    int n=Engine.inc(t).isEmpty()?-1:Integer.parseInt(Engine.inc(t));
    String feedback=Engine.get(t,"((?:you (?:made|mopped|stitched|splinted|scanned|sanitized|disinfected|used|fixed|pinned|gave|applied|failed|performed|end up inhaling)|the patient falls into)[^.]{0,90})");
-   boolean changed=!fingerprint.isEmpty()&&!f.equals(fingerprint);
+   boolean changed=!fingerprint.isEmpty()&&ObservationEvidence.meaningfulChange(fingerprint,f);
    boolean fresh=changed&&!feedback.isEmpty()&&!feedback.equals(previousFeedback);
    boolean anesthesia=fresh&&(feedback.contains("falls into a deep sleep")||feedback.contains("gave")&&feedback.contains("anesthetic")||feedback.contains("inhaling"));
    if(anesthesia){
