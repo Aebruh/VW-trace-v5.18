@@ -1,7 +1,7 @@
-name: V40 offline reliability and latency audit
+name: Internal release candidate tablebase validation
 on:
   push:
-    branches: [gt-live-assistant-v40-fast-validation]
+    branches: [gt-live-assistant-release-validation]
     paths: ['GTLiveAssistant/**', '.github/workflows/gt-flight-recorder.yml']
   workflow_dispatch:
 permissions:
@@ -20,7 +20,12 @@ jobs:
         working-directory: GTLiveAssistant/app/src/main/java/com/gtlive/assistant
         run: |
           mkdir -p /tmp/gt-engine-test
-          javac -d /tmp/gt-engine-test Engine.java StableAdvice.java TrainedPolicy.java PanelLocator.java ReasoningBrain.java GameKnowledge.java KnowledgePlanner.java FieldRepair.java TileGeometry.java AutoGate.java IconMatcher.java ReasoningSupervisor.java MoveEvaluator.java SurgeryTablebase.java HybridSolver.java ReachableTablebase.java SurvivalSearch.java TrainingSimulator.java PolicyBook.java TacticalPlanner.java ObservationJournal.java MechanicsAudit.java RobustTrainer.java GeneralizedTrainer.java DeepRecoveryTrainer.java ReliablePolicy.java FlightRecorder.java LiveStateGuard.java LiveRiskPolicy.java LiveReliabilityAudit.java
+          javac -d /tmp/gt-engine-test Engine.java StableAdvice.java TrainedPolicy.java PanelLocator.java ReasoningBrain.java GameKnowledge.java KnowledgePlanner.java FieldRepair.java TileGeometry.java AutoGate.java IconMatcher.java ReasoningSupervisor.java MoveEvaluator.java SurgeryTablebase.java HybridSolver.java ReachableTablebase.java SurvivalSearch.java TrainingSimulator.java PolicyBook.java TacticalPlanner.java ObservationJournal.java MechanicsAudit.java RobustTrainer.java GeneralizedTrainer.java DeepRecoveryTrainer.java ReliablePolicy.java FlightRecorder.java LiveStateGuard.java LiveRiskPolicy.java LiveReliabilityAudit.java PackagedTablebaseAudit.java
+          mkdir -p "$GITHUB_WORKSPACE/GTLiveAssistant/app/src/main/assets"
+          assets="$GITHUB_WORKSPACE/GTLiveAssistant/app/src/main/assets"
+          java -Xmx1g -cp /tmp/gt-engine-test com.gtlive.assistant.SurgeryTablebase "$assets/surgery-structural-dense.tb"
+          java -Xmx1g -cp /tmp/gt-engine-test com.gtlive.assistant.ReachableTablebase "$assets/surgery-v31.tb"
+          java -cp /tmp/gt-engine-test com.gtlive.assistant.PackagedTablebaseAudit "$assets/surgery-v31.tb" "$assets/surgery-structural-dense.tb"
           java -cp /tmp/gt-engine-test com.gtlive.assistant.LiveReliabilityAudit
           java -cp /tmp/gt-engine-test com.gtlive.assistant.LiveStateGuard
           java -cp /tmp/gt-engine-test com.gtlive.assistant.LiveRiskPolicy
@@ -34,8 +39,19 @@ jobs:
       - name: Assemble debug APK
         working-directory: GTLiveAssistant
         run: gradle --no-daemon :app:assembleDebug
+      - name: Verify packaged assets
+        working-directory: GTLiveAssistant/app
+        run: |
+          python - <<'PY'
+          import pathlib, zipfile
+          apk = next(pathlib.Path("build/outputs/apk/debug").glob("*.apk"))
+          with zipfile.ZipFile(apk) as z:
+              for name in ("surgery-v31.tb", "surgery-structural-dense.tb"):
+                  assert z.read("assets/" + name) == pathlib.Path("src/main/assets", name).read_bytes(), name
+          print("Both verified tablebase files are included in the APK.")
+          PY
       - uses: actions/upload-artifact@v4
         with:
-          name: GT-V40-Offline-Candidate-APK
+          name: GT-Internal-Release-Candidate-NOT-VALIDATED-LIVE
           path: GTLiveAssistant/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
