@@ -52,6 +52,28 @@ final class LiveRiskPolicy {
   double sum=0;for(int i=0;i<W.length;i++)sum+=W[i]*v[i];
   return sum;
  }
+ /** Calm, fully modeled states use the table directly. Do not use this
+  * shortcut to infer safety from uncertain or high-risk observations. */
+ static HybridSolver.Choice structuralFastPath(HybridSolver.Patient x,HybridSolver.Rules r,Set<String> permitted){
+  if(x.dead()||x.heart()!=0||x.bleed()!=0||x.sight()!=0||x.dirty()>0||x.blood()<90||
+     x.heat()>1004||r.fast()||r.hyper()||r.hemophiliac()||r.filthy()||r.vicious()||
+     (x.n()>0&&x.sleep()<=3)||r.fail()>.05)return null;
+  var state=x.structural();
+  int current=HybridSolver.TABLE.value(r.diagnosis(),r.profile(),state);
+  if(current>=SurgeryTablebase.INF||current==0)return null;
+  SurgeryTablebase.Edge best=null;int bestCost=SurgeryTablebase.INF;
+  for(var edge:SurgeryTablebase.edges(r.profile(),state)){
+   if(!permitted.contains(edge.action()))continue;
+   int remaining=HybridSolver.TABLE.value(r.diagnosis(),r.profile(),edge.next());
+   if(remaining>=current||remaining>=SurgeryTablebase.INF)continue;
+   int total=edge.cost()+remaining;
+   if(total<bestCost||(total==bestCost&&best!=null&&edge.action().compareTo(best.action())<0)){best=edge;bestCost=total;}
+  }
+  // A missing optimal action is a perception issue, not permission to take
+  // a longer structural route. Let the ordinary evaluator handle that state.
+  if(best==null||bestCost!=current)return null;
+  return new HybridSolver.Choice(best.action(),bestCost,"Precomputed structural route (calm state)");
+ }
  static HybridSolver.Choice solve(HybridSolver.Patient x,HybridSolver.Rules r,Set<String> visible){
   Set<String> moves=HybridSolver.options(x,r);moves.retainAll(visible);
   int gate=r.profile().gate();
@@ -63,6 +85,7 @@ final class LiveRiskPolicy {
   if(x.s()==0)moves.remove("Pins");
   if(x.b()==0)moves.remove("Splint");
   if(moves.isEmpty())return null;
+  var fast=structuralFastPath(x,r,moves);if(fast!=null)return fast;
   var ref=HybridSolver.solve(x,r,moves);String baseline=ref==null?"":ref.action();
   String best="";double max=Double.NEGATIVE_INFINITY;
   for(String a:new TreeSet<>(moves)){
