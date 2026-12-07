@@ -86,7 +86,8 @@ public final class ExpertSolverV1 {
    int needed=neededDepth(x);
    if(x.incisions()<needed){
     if(!sleeping(x)){
-     if(!x.clean()&&valid.contains("Antiseptic")){a="Antiseptic";rule="P01: prepare site";}
+     if(x.diagnosis().name().equals("Brain Tumor")&&x.incisions()==0&&!x.lab()&&valid.contains("Lab Kit")){a="Lab Kit";rule="P00: user-described preventive lab preparation";}
+     else if(!x.clean()&&valid.contains("Antiseptic")){a="Antiseptic";rule="P01: prepare site";}
      else {a="Anesthetic";rule="P02: establish sedation";}
     }else if(x.incisions()>0&&x.sedationUpperBound()>=0&&x.sedationUpperBound()<=5&&valid.contains("Anesthetic")&&needed-x.incisions()>=1&&x.incisions()>=4){
      a="Anesthetic";rule="P03: verified preventive refresh";
