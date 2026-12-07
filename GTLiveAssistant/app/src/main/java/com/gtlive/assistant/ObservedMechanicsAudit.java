@@ -45,6 +45,31 @@ final class ObservedMechanicsAudit {
   String dropout=frame("Broken Arm","Unconscious",0,"The patient exhibits very tough skin.\nPatient is losing blood slowly.",tools+" Splint");
   after=guard.prepare(dropout,true);
   require(!guard.guard(after,"Splint",true).equals("Splint"),"last splint receipt dropout");
-  System.out.println("12 observed-mechanics assertions passed: conservative anesthesia, ordinary bone repair, contradictory access and last-splint receipt.");
+  // User's preventive Brain Tumor route: one witnessed initial dose,
+  // four actual successful incision advances, then a safe refresh window.
+  var history=new TacticalPlanner.Sedation();
+  String awake=frame("Brain Tumor","Awake",0,"",tools);
+  String dose=frame("Brain Tumor","Unconscious",0,"The patient falls into a deep sleep.",tools);
+  history.observe(awake);history.observe(dose);
+  require(!history.canRefresh(),"immediate duplicate dose");
+  for(int n=1;n<=4;n++){
+   String cut=frame("Brain Tumor","Unconscious",n,"You made an incision.",tools);
+   for(int repeat=0;repeat<10;repeat++)history.observe(cut);
+   require(history.canRefresh()==(n==4),"verified cut "+n+" safe refresh");
+  }
+  require(history.confirmedCuts==4,"duplicate frames did not count as additional turns");
+  history.doseDispatched();
+  history.observe(frame("Brain Tumor","Unconscious",4,"You made an incision.",tools));
+  require(!history.canRefresh(),"unreadable dose result must not restore permission");
+  history.reset();history.observe(awake);history.observe(dose);
+  history.observe(frame("Brain Tumor","Unconscious",4,"You made an incision.",tools));
+  require(!history.canRefresh(),"skipped incision observations");
+  history.reset();history.observe(awake+"\\nThe patient is hyperactive.");history.observe(dose);
+  for(int n=1;n<=4;n++)history.observe(frame("Brain Tumor","Unconscious",n,"You made an incision.",tools));
+  require(!history.canRefresh(),"hyperactive modifier dropout must not authorize normal redose");
+  history.reset();
+  for(int n=0;n<=4;n++)history.observe(frame("Brain Tumor","Unconscious",n,"You made an incision.",tools));
+  require(!history.canRefresh(),"no witnessed initial dose");
+  System.out.println("22 observed-mechanics assertions passed: premature redose, safe four-cut window, duplicate frames, lost dose receipt, unknown history, hyperactive dropout, ordinary bone repair and last-splint receipt.");
  }
 }
