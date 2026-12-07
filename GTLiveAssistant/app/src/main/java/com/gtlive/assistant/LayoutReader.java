@@ -49,16 +49,34 @@ public final class LayoutReader {
    for(String tool:Engine.TOOLS){String p=Engine.label(tool);if(java.util.regex.Pattern.compile(p,java.util.regex.Pattern.CASE_INSENSITIVE).matcher(s).find()){labels.add(tool);rest=rest.replaceAll("(?i)"+p," ");}}
    if(!labels.isEmpty()&&rest.replaceAll("[\\s\\d!.,:|…]","").isEmpty())for(String tool:labels)b.append(tool).append('\n');
   }
+  // Recover isolated OCR-confusable tool labels only inside the recognized
+  // tool region, never from feedback prose or rows above patient statistics.
+  int toolTop=-1,toolBottom=Integer.MAX_VALUE;
+  for(Text.Line line:lines){
+   Rect r=line.getBoundingBox();if(r==null)continue;
+   String t=Engine.flat(FieldRepair.normalize(line.getText()));
+   if(t.contains("incisions")||t.contains("bones:"))toolTop=Math.max(toolTop,r.bottom);
+   if(t.contains("give up"))toolBottom=Math.min(toolBottom,r.top);
+  }
+  if(toolTop>=0&&toolBottom>toolTop&&toolBottom!=Integer.MAX_VALUE){
+   Set<String> recovered=new LinkedHashSet<>();
+   for(Text.Line line:lines){
+    Rect r=line.getBoundingBox();if(r==null||r.centerY()<=toolTop||r.centerY()>=toolBottom||ToolLabels.prose(line.getText()))continue;
+    String tool=ToolLabels.recognize(line.getText());
+    if(!tool.isEmpty())recovered.add(tool);
+   }
+   for(String tool:recovered)b.append(tool).append('\n');
+  }
   // Match an isolated stock number just above each visible tool label.
   // Do not attach arbitrary row numbers or numbers from patient statistics.
   for(Text.Line label:lines){
    Rect r=label.getBoundingBox();if(r==null)continue;
-   String name=expand(label.getText()).trim();
-   String tool=null;for(String candidate:Engine.TOOLS)if(candidate.equalsIgnoreCase(name)){tool=candidate;break;}
-   if(tool==null)continue;
+   if(toolTop<0||toolBottom==Integer.MAX_VALUE||r.centerY()<=toolTop||r.centerY()>=toolBottom)continue;
+   String tool=ToolLabels.recognize(label.getText());
+   if(tool.isEmpty()||ToolLabels.prose(label.getText()))continue;
    Text.Line best=null;float bestDistance=Float.MAX_VALUE;
    for(Text.Line number:lines){
-    Rect q=number.getBoundingBox();if(q==null||!number.getText().trim().matches("\\d{1,3}"))continue;
+    Rect q=number.getBoundingBox();if(q==null||q.centerY()<=toolTop||q.centerY()>=toolBottom||!number.getText().trim().matches("\\d{1,3}"))continue;
     float dy=r.centerY()-q.centerY(),dx=Math.abs(r.centerX()-q.centerX());
     if(dy<r.height()*.5f||dy>r.height()*3.5f||dx>Math.max(r.width()*.65f,r.height()*1.5f))continue;
     float distance=dy+dx*2;
