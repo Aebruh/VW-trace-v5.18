@@ -67,7 +67,7 @@ public final class ReachableTablebase {
   return value;
  }
  synchronized int value(GameKnowledge.Case c,SurgeryTablebase.Profile p,SurgeryTablebase.State s){
-  if(!s.valid())return INF;
+  if(p==null||p.depth()<0||p.depth()>5||s==null||!s.valid())return INF;
   if(c!=null){
    Key k=new Key(GameKnowledge.CASES.indexOf(c),p);
    if(p.equals(profile(c,p.tough()))){
