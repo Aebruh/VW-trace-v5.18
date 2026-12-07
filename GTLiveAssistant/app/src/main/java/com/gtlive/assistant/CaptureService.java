@@ -98,6 +98,7 @@ public class CaptureService extends Service {
  }
  void observeAuto(Text result,Bitmap image,String raw,String action,boolean green,int x,int y,int cw,int ch,int sw,int sh,int token,long frameTime){
   if(action.equals("Case ended")){main.post(()->{if(token==autoToken)disableAuto("Case ended");});return;}
+  long planningDone=SystemClock.elapsedRealtime();
   String fingerprint=AutoGate.fingerprint(raw);
   // Confirm the previous turn even if the next tool cannot yet be located.
   // This must happen on the same UI thread as the dispatch gate.
@@ -109,7 +110,7 @@ public class CaptureService extends Service {
    if(verifiedFingerprint.isEmpty()){verifiedFingerprint=fingerprint;lastVerifiedProgress=now;}
    if(gate.progress(fingerprint)){
     lastVerifiedProgress=now;verifiedFingerprint=fingerprint;autoUnresolved=0;
-    if(flight!=null)flight.event("action_response",gate.lastAction(),"observed_response");
+    if(flight!=null){flight.event("action_response",gate.lastAction(),"observed_response");flight.timing("dispatch_to_receipt",gate.lastAction(),now-lastDispatchAt);}
    }
   });
   if(!Engine.available(raw).contains(action)||fingerprint.isEmpty()){
@@ -119,6 +120,7 @@ public class CaptureService extends Service {
   android.graphics.PointF loc=action.equals("Fix it")||autoRecovering?ToolTarget.artwork(result,image,action):null;
   if(loc==null)loc=ToolTarget.locate(result,image,action);
   if(loc==null){main.post(()->unresolvedAuto("Unable to locate "+action,token));return;}
+  long locationDone=SystemClock.elapsedRealtime();
   float tx=x+loc.x*cw/image.getWidth(),ty=y+loc.y*ch/image.getHeight();
   main.post(()->{
    if(!autoEnabled||token!=autoToken||stopped||editing)return;
@@ -137,8 +139,8 @@ public class CaptureService extends Service {
    autoRecovering=false;autoButton.setText("Auto ON");autoButton.setBackgroundColor(0xff146c43);
    if(gesturePending){autoPhase="TAP: awaiting gesture completion";if(flight!=null)flight.waitFor("Waiting for gesture completion");return;}
    if(!gate.offer(action,fingerprint,tx,ty,now)){boolean waiting=gate.waitingFor(fingerprint);autoPhase=waiting?"VERIFY: waiting for changed state":"TARGET: "+action+" located; confirming";if(flight!=null)flight.waitFor(waiting?"Waiting for changed game state":"Confirming target");if(gate.timedOut(now))unresolvedAuto("Waiting for changed game state",token);return;}
-   lastDispatchAt=now;if(flight!=null)flight.requested(raw,green,action);gesturePending=true;autoPhase="TAP: "+action+" @ "+Math.round(tx)+","+Math.round(ty);
-   boolean accepted=service.tap(autoSession,new PointF(tx,ty),new Rect(x,y,x+cw,y+ch),ok->{if(flight!=null)flight.event("gesture_result",action,ok?"completed":"cancelled");if(token!=autoToken)return;gesturePending=false;if(!ok)unresolvedAuto("Gesture cancelled; verify state",token);else autoPhase="VERIFY: gesture completed; checking result";});
+   long previousDispatch=lastDispatchAt;lastDispatchAt=now;if(flight!=null){flight.requested(raw,green,action);flight.timing("capture_to_dispatch",action,now-frameTime);flight.timing("recognition_and_planning",action,planningDone-frameTime);flight.timing("target_location",action,locationDone-planningDone);if(previousDispatch>0)flight.timing("between_dispatches",action,now-previousDispatch);}gesturePending=true;autoPhase="TAP: "+action+" @ "+Math.round(tx)+","+Math.round(ty);
+   boolean accepted=service.tap(autoSession,new PointF(tx,ty),new Rect(x,y,x+cw,y+ch),ok->{if(flight!=null){flight.event("gesture_result",action,ok?"completed":"cancelled");flight.timing("gesture_callback",action,SystemClock.elapsedRealtime()-now);}if(token!=autoToken)return;gesturePending=false;if(!ok)unresolvedAuto("Gesture cancelled; verify state",token);else autoPhase="VERIFY: gesture completed; checking result";});
    if(!accepted){lastDispatchAt=0;if(flight!=null)flight.event("gesture_result",action,"rejected");gesturePending=false;gate.rejected();unresolvedAuto("Gesture not accepted",token);}
   });
  }
