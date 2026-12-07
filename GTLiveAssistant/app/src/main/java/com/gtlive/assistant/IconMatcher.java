@@ -44,11 +44,31 @@ public final class IconMatcher {
    }
   }return best;
  }
+ // Compare all tool identities at the same image location, not just the
+ // requested identity at different locations. Generic gray icons must not
+ // masquerade as a specific tool when another identity fits better.
+ static double classScore(int[] sample,int[] expected){
+  int total=0;for(int i=0;i<49;i++)total+=diff(sample[i],expected[i]);return total/147.0;
+ }
+ static boolean distinctIdentity(int[] sample,String action){
+  String hex=TEMPLATES.get(action);if(hex==null)return false;
+  double own=classScore(sample,decode(hex)),other=Double.POSITIVE_INFINITY;
+  for(var entry:TEMPLATES.entrySet())if(!entry.getKey().equals(action))other=Math.min(other,classScore(sample,decode(entry.getValue())));
+  return own<=12.8&&other-own>=2.0;
+ }
+ static int[] sample(int[] a,int w,Match m){
+  int[] out=new int[49];
+  for(int j=0;j<7;j++)for(int i=0;i<7;i++){
+   int x=m.x+(int)Math.round((i-3)*m.width*.14),y=m.y+(int)Math.round((j-3)*m.width*.115);
+   out[j*7+i]=a[y*w+x];
+  }
+  return out;
+ }
  public static Match locate(int[] pix,int w,int h,int top,int bottom,String action){
   String hex=TEMPLATES.get(action);if(hex==null||w<150||bottom-top<30)return null;
   int[] t=decode(hex),a=smooth(pix,w,h);
   Match best=scan(a,w,h,top,bottom,t,null);
-  if(best==null||best.score>12.8)return null;
+  if(best==null||best.score>12.8||!distinctIdentity(sample(a,w,best),action))return null;
   Match other=scan(a,w,h,top,bottom,t,best);
   if(other!=null&&other.score-best.score<3.0)return null;
   return best;
@@ -57,6 +77,26 @@ public final class IconMatcher {
   for(String t:TEMPLATES.values())if(t.length()!=147)throw new AssertionError("Template length "+t.length());
   int[] blank=new int[400*350];Arrays.fill(blank,0x999999);
   for(String tool:TEMPLATES.keySet())if(locate(blank,400,350,40,300,tool)!=null)throw new AssertionError("Blank matched "+tool);
-  System.out.println(TEMPLATES.size()+" template integrity and blank-panel rejection checks passed");
+  int positives=0,negatives=0;
+  for(var source:TEMPLATES.entrySet()){
+   int[] original=decode(source.getValue());
+   // Synthetic sampled-color perturbation. This is deliberately not a
+   // claimed real screenshot accuracy measurement.
+   for(int shift:new int[]{-4,0,4}){
+    int[] colors=original.clone();
+    for(int i=0;i<colors.length;i++){
+     int v=colors[i],r=Math.max(0,Math.min(255,(v>>16&255)+shift)),g=Math.max(0,Math.min(255,(v>>8&255)+shift)),b=Math.max(0,Math.min(255,(v&255)+shift));
+     colors[i]=(r<<16)|(g<<8)|b;
+    }
+    if(distinctIdentity(colors,source.getKey()))positives++;
+    for(String other:TEMPLATES.keySet())if(!other.equals(source.getKey())){
+     if(distinctIdentity(colors,other))throw new AssertionError("wrong icon class "+source.getKey()+" -> "+other);
+     negatives++;
+    }
+   }
+  }
+  if(positives<30)throw new AssertionError("too few unambiguous synthetic matches "+positives);
+  System.out.println(TEMPLATES.size()+" template integrity and blank-panel rejection checks passed; "+positives+" accepted synthetic identity samples, "+negatives+" wrong-class comparisons rejected");
+
  }
 }
