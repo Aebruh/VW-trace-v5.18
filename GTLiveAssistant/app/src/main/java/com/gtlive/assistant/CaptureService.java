@@ -34,8 +34,10 @@ public class CaptureService extends Service {
  out.setPixels(pixels,0,ow,0,0,ow,oh);
  // Alternate the raw and contrast-normalized frame when a required field is missing.
  final int retry=recognitionRetries;
- final Bitmap source=retry>0&&ow<1100?Bitmap.createScaledBitmap(out,Math.min(1500,ow*2),Math.max(1,(int)((long)oh*Math.min(1500,ow*2)/ow)),true):out;
- final Bitmap input=w<h?source:retry%3==1?enhance(source,false):retry%3==2?enhance(source,true):source;
+ // Keep the primary image and coordinate system constant across frames.
+ // Contrast recovery belongs in the focused field reread, not the main scan.
+ final Bitmap source=out;
+ final Bitmap input=source;
  FocusedFields.read(recognizer,input,source,command->bg.post(command),retry).addOnCompleteListener(command->bg.post(command),task->{try{if(!stopped&&gen==generation&&token==autoToken){String answer="OCR failed";if(task.isSuccessful()){Text result=task.getResult().positioned();String raw=task.getResult().raw();String flat=Engine.flat(raw);if(journal!=null)try{journal.observe(raw,false);}catch(java.io.IOException ignored){}if(LiveStateGuard.terminal(flat)){if(flight!=null)flight.terminal(raw);stability.reset();misses=0;answer="Case ended";if(autoEnabled)main.post(()->{if(token==autoToken)disableAuto("Case ended");});}else{boolean valid=!Engine.pulse(flat).isEmpty()&&!Engine.status(flat).isEmpty()&&!Engine.inc(flat).isEmpty(); boolean urgentPartial=(flat.contains("incisions")||flat.contains("patient")||flat.contains("give up"))&&Engine.available(raw).size()>=2&&(Engine.pulse(flat).equals("extremely weak")||Engine.status(flat).equals("heart stopped"));boolean partialGame=Engine.available(raw).size()>=2&&(flat.contains("diagnosis:")||flat.contains("patient"))&&(flat.contains("incisions")||flat.contains("pulse")||flat.contains("status"));if(valid||urgentPartial||partialGame||Engine.forcedVisibility(raw)||Engine.livePanel(raw)){misses=0;boolean green=greenIncision(result,source);
  if(autoEnabled&&token==autoToken){
   autoPhase="PLAN: evaluating current state";answer=stability.nextAuto(raw,green);
@@ -48,7 +50,7 @@ public class CaptureService extends Service {
   }
   if(flight!=null)flight.frame(raw,green,true,answer,stability.reason());
   observeAuto(result,source,raw,answer,green,frameX,frameY,frameW,frameH,screenW,screenH,token,now);
- }else {answer=stability.next(raw,green,SystemClock.elapsedRealtime());if(flight!=null)flight.frame(raw,green,false,answer,stability.reason());}}else if(flat.contains("surgery failed")||flat.contains("surgery successful")||flat.contains("surgery complete")){if(flight!=null)flight.terminal(raw);stability.reset();misses=0;answer="Case ended";if(autoEnabled)main.post(()->{if(token==autoToken)disableAuto("Case ended");});}else{misses++;stability.resetDisplay();answer="Locating panel";if(autoEnabled)main.post(()->unresolvedAuto("Panel not found",token));}}}if(autoEnabled&&answer.equals("OCR failed"))main.post(()->unresolvedAuto("OCR failed",token));boolean stalled=answer.startsWith("Reading")||answer.startsWith("Find ")||answer.equals("Locating panel")||answer.equals("OCR failed")||answer.equals("Check completion");recognitionRetries=stalled||autoEnabled&&autoRecovering?Math.min(999,recognitionRetries+1):0;if(stalled&&recognitionRetries>=6)answer=(autoEnabled?"Auto: ":"Unresolved: ")+answer;publish(answer+" · "+(SystemClock.elapsedRealtime()-now)+"ms"+(explain&&!stability.reason().isEmpty()?" | "+stability.reason():""));}}catch(RuntimeException failure){android.util.Log.e("GTPerception","Frame processing failed",failure);main.post(()->{if(token==autoToken&&autoEnabled)unresolvedAuto("OCR processing error",token);});publish("Unreadable observation — retrying");}finally{if(input!=source)input.recycle();if(source!=out)source.recycle();out.recycle();busy.set(false);}});
+ }else {answer=stability.next(raw,green,SystemClock.elapsedRealtime());if(flight!=null)flight.frame(raw,green,false,answer,stability.reason());}}else if(flat.contains("surgery failed")||flat.contains("surgery successful")||flat.contains("surgery complete")){if(flight!=null)flight.terminal(raw);stability.reset();misses=0;answer="Case ended";if(autoEnabled)main.post(()->{if(token==autoToken)disableAuto("Case ended");});}else{misses++;stability.resetDisplay();answer="Locating panel";if(autoEnabled)main.post(()->unresolvedAuto("Panel not found",token));}}}if(autoEnabled&&answer.equals("OCR failed"))main.post(()->unresolvedAuto("OCR failed",token));boolean stalled=answer.startsWith("Reading")||answer.startsWith("Find ")||answer.equals("Locating panel")||answer.equals("OCR failed")||answer.equals("Check completion");recognitionRetries=stalled?Math.min(999,recognitionRetries+1):0;if(stalled&&recognitionRetries>=6)answer=(autoEnabled?"Auto: ":"Unresolved: ")+answer;publish(answer+" · "+(SystemClock.elapsedRealtime()-now)+"ms"+(explain&&!stability.reason().isEmpty()?" | "+stability.reason():""));}}catch(RuntimeException failure){android.util.Log.e("GTPerception","Frame processing failed",failure);main.post(()->{if(token==autoToken&&autoEnabled)unresolvedAuto("OCR processing error",token);});publish("Unreadable observation — retrying");}finally{if(input!=source)input.recycle();if(source!=out)source.recycle();out.recycle();busy.set(false);}});
  }catch(Exception e){busy.set(false);hasHash=false;if(editor==null)editing=false;publish("Check capture / OCR");}}
 
  void createAutoButton(){
@@ -117,8 +119,7 @@ public class CaptureService extends Service {
    main.post(()->{if(action.equals("Confirming")){if(autoEnabled&&token==autoToken&&gate.timedOut(SystemClock.elapsedRealtime()))unresolvedAuto("Waiting for verified game response",token);}else unresolvedAuto(action,token);});
    return;
   }
-  android.graphics.PointF loc=action.equals("Fix it")||autoRecovering?ToolTarget.artwork(result,image,action):null;
-  if(loc==null)loc=ToolTarget.locate(result,image,action);
+  android.graphics.PointF loc=ToolTarget.locate(result,image,action);
   if(loc==null){main.post(()->unresolvedAuto("Unable to locate "+action,token));return;}
   long locationDone=SystemClock.elapsedRealtime();
   float tx=x+loc.x*cw/image.getWidth(),ty=y+loc.y*ch/image.getHeight();
