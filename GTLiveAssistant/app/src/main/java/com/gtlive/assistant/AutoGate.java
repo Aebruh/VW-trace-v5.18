@@ -8,7 +8,7 @@ public final class AutoGate {
  public boolean offer(String action,String state,float x,float y,long now){
   if(action.isEmpty()||state.isEmpty()||sentAt>0&&now-sentAt<350){invalidate();return false;}
   if(action.equals("Anesthetic")&&lastAction.equals("Anesthetic")){invalidate();return false;}
-  boolean unchanged=state.equals(lastState);
+  boolean unchanged=!lastState.isEmpty()&&!ObservationEvidence.meaningfulChange(lastState,state);
   // A visible diagnostic or fix button may be re-tapped once after a likely
   // missed gesture. Never endlessly spend tools on an unchanged observation.
   boolean failedShock=action.equals("Defibrillator")&&state.contains("heart stopped")&&state.contains("electrocuted yourself");
@@ -29,11 +29,12 @@ public final class AutoGate {
  }
  public void invalidate(){pending="";votes=0;pendingAt=0;}
  public void softMiss(long now){if(now-pendingAt>1800)invalidate();}
- public boolean waitingFor(String state){return waiting&&state.equals(lastState);}
- public void progress(String observed){if(sentAt>0&&!observed.isEmpty()&&!observed.equals(lastState))waiting=false;}
+ public boolean waitingFor(String state){return waiting&&!ObservationEvidence.meaningfulChange(lastState,state);}
+ public void progress(String observed){if(sentAt>0&&ObservationEvidence.meaningfulChange(lastState,observed))waiting=false;}
  public void rejected(){lastState="";sentAt=0;repeats=0;waiting=false;invalidate();}
  public static String fingerprint(String raw){
   String t=Engine.flat(FieldRepair.normalize(raw));
+  if(!PatientFields.conflict(raw).isEmpty()||Engine.nativeTitle(t)&&!PatientFields.issue(raw).isEmpty())return "";
   String p=Engine.pulse(t),s=Engine.status(t),n=Engine.inc(t),temp=Engine.temp(t);
   if(!n.isEmpty()&&!FieldRepair.validIncision(n))return "";
   if(n.isEmpty()&&(p.isEmpty()||s.isEmpty())||p.isEmpty()&&s.isEmpty()&&temp.isEmpty())return "";
