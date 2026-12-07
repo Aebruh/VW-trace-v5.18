@@ -25,11 +25,14 @@ final class LiveStateGuard {
   if(c!=null&&known!=null&&c!=known)reset();
   if(c!=null)known=c;
   active=true;tough|=t.contains("tough skin");
-  int n=incision(t);if(n>=0)depthSeen=Math.max(depthSeen,n);
+  int n=incision(t);if(n>=0&&n<=12)depthSeen=Math.max(depthSeen,n);
   int b=count(t,"(\\d+)\\s+broken"),s=count(t,"(\\d+)\\s+shattered");
   // Counter omissions are common in these logs. Only explicitly observed
   // values or diagnosis profiles without a bone objective establish zero.
   int previousBroken=broken;
+  // If the native panel provides the remaining shattered counter and confirms
+  // the last splint, do not resurrect a completed ordinary bone objective.
+  if(b<0&&previousBroken==1&&s>=0&&t.contains("splinted a broken bone")&&Engine.nativeComplete(raw))broken=0;
   if(b>=0)broken=b;
   if(s>=0)shattered=s;
   if(known!=null&&known.broken()==0&&known.shattered()==0&&broken<0&&shattered<0){broken=0;shattered=0;}
@@ -64,6 +67,7 @@ final class LiveStateGuard {
   if(pulse.equals("extremely weak")||pulse.equals("weak")&&rapid)return pick(a,"Transfusion","Observed blood emergency");
   if(n>0&&awake)return pick(a,"Anesthetic","Observed waking with open incision");
   if(heat>=104||Engine.fast(t)&&heat>=102)return pick(a,a.contains("Antibiotics")?"Antibiotics":"Lab Kit","Observed fever emergency");
+  if(n<0||n>12)return out("Reading incisions","Missing or implausible incision count");
   if(proposed.equals("Stitches")&&n==0&&!bleed)return out(a.contains("Ultrasound")&&known==null?"Ultrasound":"Reading objective tools","No observed bleeding or incision to stitch");
   if(known==null&&proposed.equals("Scalpel"))return pick(a,"Ultrasound","Confirm diagnosis before cutting");
   boolean boneCase=known!=null&&(known.broken()!=0||known.shattered()!=0)||shattered>0||broken>0;
@@ -83,7 +87,11 @@ final class LiveStateGuard {
    if(shattered<0&&proposed.equals("Stitches")&&n>0&&n<=gate)return out("Reading bones","Missing shattered count is not zero");
    if(tough&&broken>0&&proposed.equals("Stitches")&&n<=2)return pick(a,"Splint","Preserve tough-skin repair access");
    if(proposed.equals("Pins")&&shattered==0)return out("Reading bones","No observed shattered bone remains");
-   if(proposed.equals("Splint")&&broken==0)return out("Reading bones","No observed broken bone remains");
+   if(proposed.equals("Splint")&&broken==0&&shattered<=0)return out("Reading bones","No observed broken bone remains");
+  }
+  if(proposed.equals("Splint")&&broken==0&&shattered>0){
+   if(n<gate)return pick(a,asleep?"Scalpel":"Anesthetic","Remaining shattered bone requires access");
+   return pick(a,asleep?"Pins":"Anesthetic","Remaining shattered bone requires pins");
   }
   if(proposed.equals("Scalpel")&&(!asleep||status.isEmpty()))return out("Reading status","Never cut without observed sedation");
   return proposed;
@@ -142,5 +150,18 @@ final class LiveStateGuard {
   String retained=g.prepare(dropout,false);
   if(g.shattered!=2||!g.guard(retained,"Stitches",false).equals("Pins"))throw new AssertionError("Recorded counter dropout 240-263");
   System.out.println("Seven recorded-observation regressions passed, including six full live decision checks");
+  // V38 field-log snapshots: Nose Job reports 175, 188 and 15 incisions.
+  for(int bad:new int[]{175,188,15,174}){
+   g.reset();
+   String invalid="Surg-E\nDiagnosis: Nose Job\nPulse: Strong Status: Unconscious\nTemp: 98.6\nIncisions: "+bad+observedTools;
+   if(!g.guard(g.prepare(invalid,false),"Stitches",false).equals("Reading incisions"))throw new AssertionError("corrupt count "+bad);
+   if(new StableAdvice().nextAuto(invalid,false).equals("Stitches"))throw new AssertionError("invalid count reached live planner "+bad);
+  }
+  g.reset();
+  String trauma="Surg-E\nDiagnosis: Serious Trauma\nPulse: Steady Status: Unconscious\nTemp: 101.3\nIncisions: 0\n";
+  g.prepare(trauma+"Bones: 1 broken, 1 shattered"+observedTools,false);
+  String after=g.prepare(trauma+"Bones: 1 shattered\nYou splinted a broken bone."+observedTools,false);
+  if(g.broken!=0||g.shattered!=1||!g.guard(after,"Splint",false).equals("Scalpel"))throw new AssertionError("confirmed last splint did not advance objective");
+  System.out.println("Five V38 diagnostic corruption and completed-objective checks passed");
  }
 }
