@@ -45,6 +45,12 @@ public final class StableAdvice {
  }
  private String computeAuto(String raw,boolean green){
   String t=Engine.flat(FieldRepair.normalize(raw));
+  String conflict=PatientFields.conflict(raw);
+  if(conflict.isEmpty()&&Engine.nativeTitle(t))conflict=PatientFields.issue(raw);
+  if(!conflict.isEmpty()&&!LiveStateGuard.terminal(t)){
+   autoReason="Independent patient fields disagree or are invalid; state memory not updated";
+   return "Reading "+conflict;
+  }
   if(Engine.nativeTitle(t)&&!LiveStateGuard.terminal(t)){
    int n=LiveStateGuard.incision(t);
    if(n>12){
