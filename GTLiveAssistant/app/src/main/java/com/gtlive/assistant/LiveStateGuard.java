@@ -86,7 +86,8 @@ final class LiveStateGuard {
    }
    if(shattered<0&&proposed.equals("Stitches")&&n>0&&n<=gate)return out("Reading bones","Missing shattered count is not zero");
    if(tough&&broken>0&&proposed.equals("Stitches")&&n<=2)return pick(a,"Splint","Preserve tough-skin repair access");
-   if(proposed.equals("Pins")&&shattered==0)return out("Reading bones","No observed shattered bone remains");
+   if(proposed.equals("Pins")&&shattered<=0)return out("Reading bones","Positive shattered count required");
+   if(proposed.equals("Splint")&&broken<0)return out("Reading bones","Positive broken count required");
    if(proposed.equals("Splint")&&broken==0&&shattered<=0)return out("Reading bones","No observed broken bone remains");
   }
   if(proposed.equals("Splint")&&broken==0&&shattered>0){
@@ -95,6 +96,13 @@ final class LiveStateGuard {
   }
   if(proposed.equals("Scalpel")&&(!asleep||status.isEmpty()))return out("Reading status","Never cut without observed sedation");
   return proposed;
+ }
+ static void checkMissing(String raw,LiveStateGuard g){
+  String nativeText=Engine.nativeEvidence(raw);
+  if(nativeText.contains("0 shattered")||nativeText.contains("0 broken"))throw new AssertionError("invented zero counters");
+  String prepared=g.prepare(raw,false);
+  if(!g.guard(prepared,"Pins",false).equals("Reading bones"))throw new AssertionError("unknown pin objective");
+  if(!g.guard(prepared,"Splint",false).equals("Reading bones"))throw new AssertionError("unknown splint objective");
  }
  public static void main(String[] args){
   var g=new LiveStateGuard();String base="Surg-E\nPulse: Strong Status: Unconscious\nTemp: 98.84 Operation site: Clean\nIncisions: 1\n";
@@ -163,5 +171,11 @@ final class LiveStateGuard {
   String after=g.prepare(trauma+"Bones: 1 shattered\nYou splinted a broken bone."+observedTools,false);
   if(g.broken!=0||g.shattered!=1||!g.guard(after,"Splint",false).equals("Scalpel"))throw new AssertionError("confirmed last splint did not advance objective");
   System.out.println("Five V38 diagnostic corruption and completed-objective checks passed");
+  g.reset();
+  String absent=base+"Diagnosis: Broken Everything"+observedTools;
+  checkMissing(absent,g);
+  String boneFree=base+"Diagnosis: Brain Tumor"+observedTools;
+  if(!Engine.nativeEvidence(boneFree).contains("0 shattered"))throw new AssertionError("known bone-free diagnosis");
+  System.out.println("Missing-counter audit regressions passed");
  }
 }
