@@ -36,7 +36,10 @@ public final class TacticalPlanner {
    if(status.equals("awake")&&(st.equals("unconscious")||st.equals("near coma"))&&!fresh)last="Anesthetic";
    fingerprint=f;previousFeedback=feedback;previousInc=n;status=st;
   }
-  boolean canRefresh(){return !last.equals("Anesthetic")&&high>=0&&high<=(hyper?4:6)&&!status.equals("near coma");}
+  // Until the turn estimator is calibrated, a low estimated counter alone
+  // is not sufficient evidence to recommend another dose. Use the displayed
+  // awake/waking status and keep the existing interval and receipt checks.
+  boolean canRefresh(){return (status.equals("awake")||status.equals("coming to"))&&!last.equals("Anesthetic")&&high>=0&&high<=(hyper?4:6);}
   Set<String> filter(Set<String> tools){Set<String> a=new HashSet<>(tools);if(!canRefresh())a.remove("Anesthetic");return a;}
  }
 
