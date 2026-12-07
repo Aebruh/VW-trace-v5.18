@@ -107,5 +107,40 @@ final class LiveStateGuard {
   if(!g.guard(heart,"Stitches",false).equals("Defibrillator"))throw new AssertionError("emergency");
   g.prepare(fresh,false);if(g.known!=null||g.shattered>=0)throw new AssertionError("new patient reset");
   System.out.println("Six live observation and structural regression checks passed");
+  // Reconstructed from six actual tap-request records in the V37 diagnostic
+  // export. No private session ID, screenshots or arbitrary OCR text stored.
+  // This is an observed-state regression, not a counterfactual game simulation.
+  String[][] snapshots={
+   {"267","Broken Everything","98.6","","2","",""},
+   {"308","Broken Everything","98.6","","2","clean","reduced"},
+   {"832","","99.5","","2","unsanitary",""},
+   {"967","","98.6","1","1","clean","reduced"},
+   {"1013","","98.6","","1","not sanitized",""},
+   {"1062","","98.6","","1","clean",""}
+  };
+  String observedTools="\nAnesthetic Antibiotics Antiseptic Clamp Pins Scalpel Splint Sponge Stitches Transfusion\nGive up!";
+  for(String[] row:snapshots){
+   String raw="Surg-E\nPulse: Strong Status: Unconscious\nTemp: "+row[2]+"\nIncisions: 1";
+   if(!row[1].isEmpty())raw+="\nDiagnosis: "+row[1];
+   if(!row[3].isEmpty())raw+="\n"+row[3]+" broken";
+   raw+="\n"+row[4]+" shattered";
+   if(!row[5].isEmpty())raw+="\nOperation site: "+row[5];
+   if(row[6].equals("reduced"))raw+="\nIt is becoming hard to see your work.";
+   raw+=observedTools;
+   g.reset();String prepared=g.prepare(raw,false);
+   if(!g.guard(prepared,"Stitches",false).equals("Pins"))throw new AssertionError("Recorded premature closure "+row[0]);
+   StableAdvice live=new StableAdvice();
+   String actual=live.nextAuto(raw,false);
+   if(actual.equals("Stitches"))throw new AssertionError("Full live planner premature closure "+row[0]);
+  }
+  // Observations 240 and 263: both counters disappeared while one incision
+  // and the same diagnosis remained. Preserve the prior positive count.
+  g.reset();
+  String seen=base+"Diagnosis: Broken Everything\nBones: 1 broken, 2 shattered"+observedTools;
+  g.prepare(seen,false);
+  String dropout=base+"Diagnosis: Broken Everything\nOperation site: Not sanitized"+observedTools;
+  String retained=g.prepare(dropout,false);
+  if(g.shattered!=2||!g.guard(retained,"Stitches",false).equals("Pins"))throw new AssertionError("Recorded counter dropout 240-263");
+  System.out.println("Seven recorded-observation regressions passed, including six full live decision checks");
  }
 }
