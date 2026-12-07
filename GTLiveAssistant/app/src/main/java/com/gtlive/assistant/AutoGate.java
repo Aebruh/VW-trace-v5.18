@@ -8,7 +8,7 @@ public final class AutoGate {
  public boolean offer(String action,String state,float x,float y,long now){
   if(action.isEmpty()||state.isEmpty()||sentAt>0&&now-sentAt<350){invalidate();return false;}
   if(action.equals("Anesthetic")&&lastAction.equals("Anesthetic")){invalidate();return false;}
-  boolean unchanged=!lastState.isEmpty()&&!ObservationEvidence.meaningfulChange(lastState,state);
+  boolean unchanged=!lastState.isEmpty()&&!ObservationEvidence.responseFor(lastAction,lastState,state);
   // A visible diagnostic or fix button may be re-tapped once after a likely
   // missed gesture. Never endlessly spend tools on an unchanged observation.
   boolean failedShock=action.equals("Defibrillator")&&state.contains("heart stopped")&&state.contains("electrocuted yourself");
@@ -29,8 +29,8 @@ public final class AutoGate {
  }
  public void invalidate(){pending="";votes=0;pendingAt=0;}
  public void softMiss(long now){if(now-pendingAt>1800)invalidate();}
- public boolean waitingFor(String state){return waiting&&!ObservationEvidence.meaningfulChange(lastState,state);}
- public void progress(String observed){if(sentAt>0&&ObservationEvidence.meaningfulChange(lastState,observed))waiting=false;}
+ public boolean waitingFor(String state){return waiting&&!ObservationEvidence.responseFor(lastAction,lastState,state);}
+ public void progress(String observed){if(sentAt>0&&ObservationEvidence.responseFor(lastAction,lastState,observed))waiting=false;}
  public void rejected(){lastState="";sentAt=0;repeats=0;waiting=false;invalidate();}
  public static String fingerprint(String raw){
   String t=Engine.flat(FieldRepair.normalize(raw));
@@ -42,6 +42,10 @@ public final class AutoGate {
   String feedback=Engine.get(t,"((?:you\\s+(?:made|mopped|stitched|splinted|scanned|sanitized|disinfected|used|fixed|pinned|gave|applied|failed|performed)|the patient falls into)[^.]{0,90})");
   if(t.contains("electrocuted yourself"))feedback="electrocuted yourself";
   feedback=feedback.replace('|',' ');
+  String receipt=ObservationJournal.feedbackCode(t);
+  String bleed=Engine.rapid(t)?"rapid":t.contains("losing blood slowly")?"slow":t.contains("losing blood")||t.contains("nasty scar")?"medium":"not_reported";
+  String sight=Engine.blind(t)?"blocked":t.contains("hard to see")||t.contains("harder to see")?"reduced":"not_reported";
+  feedback+=";receipt="+receipt+";bleed="+bleed+";sight="+sight;
   String site=Engine.get(t,"operation site\\s*[:;]?\\s*(unsanitary|unclean|not sanitized|clean)");
   java.util.List<String> tools=new java.util.ArrayList<>(Engine.available(raw));java.util.Collections.sort(tools);
   // Include stock only when the OCR associates a count with an actual tool.
@@ -75,6 +79,14 @@ public final class AutoGate {
   String clean="Surg-E\nPulse: Strong Status: Unconscious\nTemp: 98.6\nIncisions: 1\nPins 175 Stitches 188\nGive up!";
   if(!fingerprint(clean).endsWith("|"))throw new AssertionError("unverified stock in fingerprint");
   if(!fingerprint(clean+"\nStock Pins 8").endsWith("|Pins8;"))throw new AssertionError("verified stock");
-  System.out.println("20 tap-gate behavior checks passed");
+  g.reset();String before="Broken Everything||strong|unconscious|2|98.6|0|4|clean|you made an incision|[Pins, Scalpel]|Pins8;Scalpel10;";
+  g.offer("Pins",before,100,100,26000);if(!g.offer("Pins",before,100,100,26100))throw new AssertionError("initial pin");
+  String unrelated=before.replace("98.6","99.1");
+  g.progress(unrelated);
+  if(g.offer("Scalpel",unrelated,100,100,26600)||g.offer("Scalpel",unrelated,100,100,26700))throw new AssertionError("unrelated progress authorized next tap");
+  String response=before.replace("|0|4|","|1|3|");
+  g.progress(response);
+  if(g.offer("Pins",response,100,100,26800)||!g.offer("Pins",response,100,100,26900))throw new AssertionError("confirmed pin effect did not permit next action");
+  System.out.println("23 tap-gate behavior checks passed");
  }
 }
