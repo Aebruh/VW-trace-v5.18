@@ -1,7 +1,7 @@
-name: V37 perception and recorder APK
+name: V38 live policy regression checks
 on:
   push:
-    branches: [gt-live-assistant-perception-v37]
+    branches: [gt-live-assistant-v38]
     paths: ['GTLiveAssistant/**', '.github/workflows/gt-flight-recorder.yml']
   workflow_dispatch:
 permissions:
@@ -20,7 +20,9 @@ jobs:
         working-directory: GTLiveAssistant/app/src/main/java/com/gtlive/assistant
         run: |
           mkdir -p /tmp/gt-engine-test
-          javac -d /tmp/gt-engine-test Engine.java StableAdvice.java TrainedPolicy.java PanelLocator.java ReasoningBrain.java GameKnowledge.java KnowledgePlanner.java FieldRepair.java TileGeometry.java AutoGate.java IconMatcher.java ReasoningSupervisor.java MoveEvaluator.java SurgeryTablebase.java HybridSolver.java ReachableTablebase.java SurvivalSearch.java TrainingSimulator.java PolicyBook.java TacticalPlanner.java ObservationJournal.java MechanicsAudit.java RobustTrainer.java GeneralizedTrainer.java DeepRecoveryTrainer.java ReliablePolicy.java FlightRecorder.java
+          javac -d /tmp/gt-engine-test Engine.java StableAdvice.java TrainedPolicy.java PanelLocator.java ReasoningBrain.java GameKnowledge.java KnowledgePlanner.java FieldRepair.java TileGeometry.java AutoGate.java IconMatcher.java ReasoningSupervisor.java MoveEvaluator.java SurgeryTablebase.java HybridSolver.java ReachableTablebase.java SurvivalSearch.java TrainingSimulator.java PolicyBook.java TacticalPlanner.java ObservationJournal.java MechanicsAudit.java RobustTrainer.java GeneralizedTrainer.java DeepRecoveryTrainer.java ReliablePolicy.java FlightRecorder.java LiveStateGuard.java LiveRiskPolicy.java
+          java -cp /tmp/gt-engine-test com.gtlive.assistant.LiveStateGuard
+          java -cp /tmp/gt-engine-test com.gtlive.assistant.LiveRiskPolicy
           java -cp /tmp/gt-engine-test com.gtlive.assistant.FieldRepair
           java -cp /tmp/gt-engine-test com.gtlive.assistant.ObservationJournal
           java -cp /tmp/gt-engine-test com.gtlive.assistant.FlightRecorder
@@ -33,6 +35,6 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: GT-V37-Perception-APK
+          name: GT-V38-Live-Policy-APK
           path: GTLiveAssistant/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
