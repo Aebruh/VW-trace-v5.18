@@ -28,33 +28,7 @@ public final class PatternPolicyTrainer {
   int heart=x.heart()>0?1:0;
   return new HybridSolver.Patient(x.n(),x.b(),x.s(),x.phase(),sleep,x.heat(),blood,x.bleed(),x.sight(),x.dirty(),x.lab(),heart,x.dead());
  }
- static String structural(HybridSolver.Patient x,HybridSolver.Rules r,Set<String> legal){
-  String best="";int cost=SurgeryTablebase.INF;
-  for(var e:SurgeryTablebase.edges(r.profile(),x.structural())){
-   if(!legal.contains(e.action()))continue;
-   int v=HybridSolver.TABLE.value(r.diagnosis(),r.profile(),e.next());
-   if(v<SurgeryTablebase.INF&&v+e.cost()<cost){best=e.action();cost=v+e.cost();}
-  }return best;
- }
- static String choose(HybridSolver.Patient x,HybridSolver.Rules r,Set<String> available,double[] weights){
-  if(x.sight()>=2)return available.contains("Sponge")?"Sponge":"";
-  if(x.heart()>0)return available.contains("Defibrillator")?"Defibrillator":"";
-  if(x.blood()<=18&&available.contains("Transfusion"))return "Transfusion";
-  if(x.n()>0&&x.sleep()<=2&&available.contains("Anesthetic"))return "Anesthetic";
-  Set<String> a=HybridSolver.options(x,r);a.retainAll(available);
-  if(x.s()>0&&x.n()>0&&x.n()<=r.profile().gate())a.remove("Stitches");
-  if(r.profile().gate()>1&&x.b()>0&&x.n()>0&&x.n()<=r.profile().gate())a.remove("Stitches");
-  if(x.n()==0&&x.bleed()==0)a.remove("Stitches");
-  if(x.sleep()<=2)a.remove("Scalpel");
-  if(x.blood()>=90)a.remove("Transfusion");
-  if(x.s()==0)a.remove("Pins");if(x.b()==0)a.remove("Splint");
-  if(a.isEmpty())return "";
-  String route=structural(x,r,a);
-  String best="";double max=Double.NEGATIVE_INFINITY;
-  for(String tool:a){double score=LiveRiskPolicy.score(x,r,tool,route,weights);
-   if(score>max+1e-9||Math.abs(score-max)<1e-9&&tool.compareTo(best)<0){max=score;best=tool;}}
-  return best;
- }
+ static String choose(HybridSolver.Patient x,HybridSolver.Rules r,Set<String> available,double[] weights){return PatternPolicy.choose(x,r,available,weights);}
  static Scenario[] suite(int size,long seed){
   Random r=new Random(seed);Scenario[] out=new Scenario[size];var brain=GameKnowledge.identify("brain tumor");
   for(int i=0;i<size;i++){
@@ -93,11 +67,11 @@ public final class PatternPolicyTrainer {
   try(InputStream in=new FileInputStream(args[0])){HybridSolver.TABLE.load(in);}
   try(InputStream in=new FileInputStream(args[1])){HybridSolver.TABLE.loadDense(in);}
   File dir=new File(args[2]);dir.mkdirs();int size=Integer.parseInt(args[3]),heldout=Integer.parseInt(args[4]);long episodes=0;
-  Random mut=new Random(712701);double[] winner=LiveRiskPolicy.W.clone();
+  Random mut=new Random(712701);double[] winner=args.length>5&&args[5].equals("continue")?PatternPolicy.WEIGHTS.clone():LiveRiskPolicy.W.clone();
   try(PrintWriter csv=new PrintWriter(new File(dir,"results.csv"))){
    csv.println("candidate,family,episodes,wins,win_rate,brain_episodes,brain_wins,brain_rate");
    for(int round=0;round<5;round++){
-    Scenario[] train=suite(size,70100L+round);double[] parent=winner.clone();double best=-Double.MAX_VALUE;
+    Scenario[] train=suite(size,(args.length>5?81731L:70100L)+round);double[] parent=winner.clone();double best=-Double.MAX_VALUE;
     for(int k=0;k<8;k++){
      double[] candidate=parent.clone();
      if(k>0)for(int j=0;j<candidate.length;j++)if(mut.nextDouble()<.55)candidate[j]=Math.max(.02,Math.min(25,candidate[j]*Math.exp(mut.nextGaussian()*(.65-.09*round))));
@@ -106,7 +80,7 @@ public final class PatternPolicyTrainer {
     }
     System.out.println("Completed training round "+(round+1)+"; episode evaluations "+episodes);
    }
-   Scenario[] test=suite(heldout,98277131L);
+   Scenario[] test=suite(heldout,args.length>5?98137411L:98277131L);
    Result baseline=evaluate(test,null),trained=evaluate(test,winner);episodes+=2L*heldout;
    baseline.print("heldout_current_policy",csv);trained.print("heldout_trained_pattern",csv);
    boolean passed=true;
