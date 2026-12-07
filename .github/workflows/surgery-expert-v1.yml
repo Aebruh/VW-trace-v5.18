@@ -23,6 +23,11 @@ jobs:
           p=GTLiveAssistant/app/src/main/java/com/gtlive/assistant
           javac -cp /tmp/expert-v1 -d /tmp/expert-v1 "$p/PracticePerceptionV1.java" "$p/PracticePerceptionV1Audit.java"
           java -cp /tmp/expert-v1 com.gtlive.assistant.PracticePerceptionV1Audit
+      - name: Smoke test local video review preparation
+        run: |
+          ffmpeg -nostdin -v error -f lavfi -i color=c=blue:s=320x240:r=10 -t 2 /tmp/practice-clip.mp4
+          python3 GTLiveAssistant/offline/prepare_video_review.py /tmp/practice-clip.mp4 /tmp/practice-review --source synthetic-smoke-test --start 0 --end 2 --interval 0.5
+          python3 -c 'import csv,pathlib; p=pathlib.Path("/tmp/practice-review"); rows=list(csv.DictReader((p/"review.csv").open())); assert len(rows)==4; assert all(r["readable"]=="unreviewed" and not r["diagnosis"] and (p/r["image"]).is_file() for r in rows); print("4 synthetic frames and blank review rows verified")'
       - name: Evaluate synthetic offline practice image crops
         run: |
           p=GTLiveAssistant/offline
