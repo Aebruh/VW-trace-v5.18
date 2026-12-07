@@ -21,13 +21,24 @@ public final class FieldRepair {
   return b.toString();
  }
  /** Merge only independently observed missing fields from the same frame. */
+ static boolean validIncision(String value){
+  if(value.isEmpty()||value.length()>2)return false;
+  return Integer.parseInt(value)<=12;
+ }
+ static String removeImplausibleIncision(String raw){
+  Pattern p=Pattern.compile("(?i)(\\bincisions?\\s*[:;\\-]?\\s*)(\\d+)");
+  Matcher m=p.matcher(raw);StringBuffer out=new StringBuffer();
+  while(m.find())if(!validIncision(m.group(2)))m.appendReplacement(out,Matcher.quoteReplacement(m.group(1)+"unreadable"));
+  m.appendTail(out);return out.toString();
+ }
  static String mergeMissing(String raw,String extra){
+  raw=removeImplausibleIncision(raw);
   String r=Engine.flat(normalize(raw)),e=Engine.flat(normalize(extra));
   StringBuilder out=new StringBuilder(raw);
   if(Engine.pulse(r).isEmpty()&&!Engine.pulse(e).isEmpty())out.append("\nPulse: ").append(Engine.pulse(e));
   if(Engine.status(r).isEmpty()&&!Engine.status(e).isEmpty())out.append("\nStatus: ").append(Engine.status(e));
   if(Engine.temp(r).isEmpty()&&!Engine.temp(e).isEmpty())out.append("\nTemp: ").append(Engine.temp(e));
-  if(Engine.inc(r).isEmpty()&&!Engine.inc(e).isEmpty())out.append("\nIncisions: ").append(Engine.inc(e));
+  if(Engine.inc(r).isEmpty()&&validIncision(Engine.inc(e)))out.append("\nIncisions: ").append(Engine.inc(e));
   if(e.contains("bones")&&r.contains("bones")){
    String b=Engine.get(e,"(\\d+)\\s+broken"),sh=Engine.get(e,"(\\d+)\\s+shattered");
    if(!b.isEmpty()&&Engine.get(r,"(\\d+)\\s+broken").isEmpty())out.append("\n").append(b).append(" broken");
@@ -47,6 +58,9 @@ public final class FieldRepair {
   if(!Engine.pulse(merged).equals("strong")||!Engine.status(merged).equals("unconscious")||!Engine.temp(merged).equals("98.84")||!Engine.inc(merged).equals("4"))throw new AssertionError(merged);
   String no=mergeMissing("Status: Awake","random text 999");
   if(!Engine.pulse(Engine.flat(no)).isEmpty()||!Engine.temp(Engine.flat(no)).isEmpty())throw new AssertionError(no);
-  System.out.println("6 field repair assertions passed");
+  String bad=mergeMissing("Incisions: 175\nPulse: Strong","Incisions: 0");
+  if(!Engine.inc(Engine.flat(bad)).equals("0"))throw new AssertionError(bad);
+  if(!Engine.inc(Engine.flat(mergeMissing("Incisions: 188","Incisions: 174"))).isEmpty())throw new AssertionError("corrupt count recovery");
+  System.out.println("8 field repair assertions passed");
  }
 }
