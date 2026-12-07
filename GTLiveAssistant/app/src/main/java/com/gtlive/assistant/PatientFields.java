@@ -51,7 +51,7 @@ final class PatientFields {
   List<Field>a=inspect(primary),b=inspect(secondary);
   for(int i=0;i<a.size();i++){
    Field x=a.get(i),y=b.get(i);
-   if(x.conflict()||y.conflict()||!x.value().isEmpty()&&!y.value().isEmpty()&&!x.value().equals(y.value()))
+   if(x.conflict()||y.conflict()||x.invalid()&&(y.value().isEmpty()||!x.name().equals("incisions"))||!x.value().isEmpty()&&!y.value().isEmpty()&&!x.value().equals(y.value()))
     return primary+"\n"+CONFLICT+" "+x.name();
   }
   // Invalid primary values can be repaired only if the independent image
