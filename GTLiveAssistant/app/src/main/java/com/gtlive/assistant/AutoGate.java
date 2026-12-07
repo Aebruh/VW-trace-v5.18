@@ -30,7 +30,8 @@ public final class AutoGate {
  public void invalidate(){pending="";votes=0;pendingAt=0;}
  public void softMiss(long now){if(now-pendingAt>1800)invalidate();}
  public boolean waitingFor(String state){return waiting&&!ObservationEvidence.responseFor(lastAction,lastState,state);}
- public void progress(String observed){if(sentAt>0&&ObservationEvidence.responseFor(lastAction,lastState,observed))waiting=false;}
+ public String lastAction(){return lastAction;}
+ public boolean progress(String observed){if(waiting&&sentAt>0&&ObservationEvidence.responseFor(lastAction,lastState,observed)){waiting=false;return true;}return false;}
  public void rejected(){lastState="";sentAt=0;repeats=0;waiting=false;invalidate();}
  public static String fingerprint(String raw){
   String t=Engine.flat(FieldRepair.normalize(raw));
@@ -85,8 +86,8 @@ public final class AutoGate {
   g.progress(unrelated);
   if(g.offer("Scalpel",unrelated,100,100,26600)||g.offer("Scalpel",unrelated,100,100,26700))throw new AssertionError("unrelated progress authorized next tap");
   String response=before.replace("|0|4|","|1|3|");
-  g.progress(response);
+  if(!g.progress(response)||g.progress(response))throw new AssertionError("confirm each response only once");
   if(g.offer("Pins",response,100,100,26800)||!g.offer("Pins",response,100,100,26900))throw new AssertionError("confirmed pin effect did not permit next action");
-  System.out.println("23 tap-gate behavior checks passed");
+  System.out.println("24 tap-gate behavior checks passed");
  }
 }
