@@ -13,6 +13,11 @@ public final class ToolTarget {
    if(t.contains("incisions")||t.contains("bones:"))top=Math.max(top,r.bottom);
    if(t.contains("give up")||t.contains("give up!")){bottom=Math.min(bottom,r.top);quit=true;}
   }
+  // The native grid is visually detected each frame. Require three
+  // distinct label/slot agreements before using direct geometry.
+  // Unlike the legacy route, a missed Give up label is not fatal.
+  PointF fast=gridTarget(text,image,lines,tool,top,bottom,false);
+  if(fast!=null)return fast;
   if(top<0||!quit||bottom<=top)return null;
   List<Rect> hits=new ArrayList<>();
   for(Text.Line l:lines){
@@ -36,6 +41,36 @@ public final class ToolTarget {
   return box==null?visual(image,tool,top,bottom):new PointF(box.cx(),box.cy());
  }
 
+ static PointF gridTarget(Text text,Bitmap image,List<Text.Line> lines,String tool,int top,int bottom,boolean artwork){
+  int wanted=NativeGrid.slot(tool);
+  String flat=Engine.flat(FieldRepair.normalize(text.getText()));
+  if(wanted<0||top<0||!Engine.nativeTitle(flat)||Engine.pulse(flat).isEmpty()||Engine.status(flat).isEmpty())return null;
+  int w=image.getWidth(),h=image.getHeight();int[] pixels=new int[w*h];image.getPixels(pixels,0,w,0,0,w,h);
+  NativeGrid.Fit fit=NativeGrid.find(pixels,w,h,top,bottom);
+  if(fit==null||fit.cy(wanted)+fit.size()/2>=bottom)return null;
+  Set<Integer> aligned=new HashSet<>();boolean disagreement=false;
+  for(Text.Line line:lines){
+   Rect bounds=line.getBoundingBox();
+   if(bounds==null||bounds.centerY()<=top||bounds.centerY()>=bottom||ToolLabels.prose(line.getText()))continue;
+   List<Text.Element> elements=line.getElements();
+   for(int i=0;i<elements.size();i++)for(int j=i;j<Math.min(elements.size(),i+3);j++){
+    StringBuilder name=new StringBuilder();Rect box=null;
+    for(int k=i;k<=j;k++){Text.Element e=elements.get(k);name.append(e.getText()).append(' ');Rect v=e.getBoundingBox();if(v!=null){if(box==null)box=new Rect(v);else box.union(v);}}
+    int slot=NativeGrid.slot(exact(name.toString()));
+    if(slot<0||box==null)continue;
+    if(fit.aligned(slot,box.centerX(),box.centerY()))aligned.add(slot);
+    else if(fit.aligned(wanted,box.centerX(),box.centerY()))disagreement=true;
+   }
+  }
+  if(disagreement||aligned.size()<3)return null;
+  if(aligned.contains(wanted))return new PointF(fit.x(wanted),fit.cy(wanted));
+  if(!artwork||!IconMatcher.TEMPLATES.containsKey(tool))return null;
+  // Local icon verification is independent of the missing OCR label.
+  int[] sample=IconMatcher.sample(pixels,w,new IconMatcher.Match(fit.x(wanted),fit.cy(wanted),fit.size(),0));
+  double sum=0,square=0;for(int rgb:sample){double v=((rgb>>16&255)+(rgb>>8&255)+(rgb&255))/3.0;sum+=v;square+=v*v;}
+  if(square/sample.length-Math.pow(sum/sample.length,2)<144)return null;
+  return IconMatcher.distinctIdentity(sample,tool)?new PointF(fit.x(wanted),fit.cy(wanted)):null;
+ }
  static PointF visual(Bitmap image,String tool,int top,int bottom){
   if(!IconMatcher.TEMPLATES.containsKey(tool))return null;
   int w=Math.min(709,image.getWidth()),h=Math.max(1,image.getHeight()*w/image.getWidth());
@@ -55,6 +90,9 @@ public final class ToolTarget {
    if(t.contains("pulse")||t.contains("status"))stats=true;
    if(t.contains("give up")){bottom=Math.min(bottom,r.top);quit=true;}
   }
+  List<Text.Line> lines=new ArrayList<>();for(Text.TextBlock b:text.getTextBlocks())lines.addAll(b.getLines());
+  PointF fast=gridTarget(text,image,lines,tool,top,bottom,true);
+  if(fast!=null)return fast;
   return top>=0&&quit&&stats&&bottom>top?visual(image,tool,top,bottom):null;
  }
 }
