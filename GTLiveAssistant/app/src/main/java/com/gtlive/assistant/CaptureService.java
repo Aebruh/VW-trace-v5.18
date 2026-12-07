@@ -99,6 +99,19 @@ public class CaptureService extends Service {
  void observeAuto(Text result,Bitmap image,String raw,String action,boolean green,int x,int y,int cw,int ch,int sw,int sh,int token,long frameTime){
   if(action.equals("Case ended")){main.post(()->{if(token==autoToken)disableAuto("Case ended");});return;}
   String fingerprint=AutoGate.fingerprint(raw);
+  // Confirm the previous turn even if the next tool cannot yet be located.
+  // This must happen on the same UI thread as the dispatch gate.
+  if(!fingerprint.isEmpty())main.post(()->{
+   if(stopped||editing||!autoEnabled||token!=autoToken||frameTime<=lastDispatchAt)return;
+   AutoTapService service=AutoTapService.instance;
+   if(service==null||!service.same(autoSession))return;
+   long now=SystemClock.elapsedRealtime();if(now-frameTime>1800)return;
+   if(verifiedFingerprint.isEmpty()){verifiedFingerprint=fingerprint;lastVerifiedProgress=now;}
+   if(gate.progress(fingerprint)){
+    lastVerifiedProgress=now;verifiedFingerprint=fingerprint;autoUnresolved=0;
+    if(flight!=null)flight.event("action_response",gate.lastAction(),"observed_response");
+   }
+  });
   if(!Engine.available(raw).contains(action)||fingerprint.isEmpty()){
    main.post(()->{if(action.equals("Confirming")){if(autoEnabled&&token==autoToken&&gate.timedOut(SystemClock.elapsedRealtime()))unresolvedAuto("Waiting for verified game response",token);}else unresolvedAuto(action,token);});
    return;
@@ -115,8 +128,7 @@ public class CaptureService extends Service {
    android.graphics.Point size=new android.graphics.Point();wm.getDefaultDisplay().getRealSize(size);
    if(sw!=size.x||sh!=size.y||sw!=width||sh!=height){disableAuto("Auto stopped: capture coordinates changed");return;}
    long now=SystemClock.elapsedRealtime();if(now-frameTime>1800){autoPhase="SCAN: discarding stale frame";return;}
-   gate.progress(fingerprint);
-   if(verifiedFingerprint.isEmpty()){verifiedFingerprint=fingerprint;lastVerifiedProgress=now;}else if(ObservationEvidence.meaningfulChange(verifiedFingerprint,fingerprint)){verifiedFingerprint=fingerprint;lastVerifiedProgress=now;autoUnresolved=0;}
+   // Previous-turn evidence is processed independently above; unrelated OCR changes cannot reset the watchdog.
    // Timeout alone must not prevent the bounded missed-tap recovery in AutoGate.
    int[] ab=new int[2];autoButton.getLocationOnScreen(ab);
    if(new Rect(ab[0],ab[1],ab[0]+autoButton.getWidth(),ab[1]+autoButton.getHeight()).contains((int)tx,(int)ty)){disableAuto("Move Auto button away from tool");return;}
