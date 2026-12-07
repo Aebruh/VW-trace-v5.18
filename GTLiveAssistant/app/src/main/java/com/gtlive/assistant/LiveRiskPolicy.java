@@ -19,9 +19,10 @@ final class LiveRiskPolicy {
   }
   return a.equals("Stitches")&&x.n()>0?-.8:0;
  }
- static double score(HybridSolver.Patient x,HybridSolver.Rules r,String a,String baseline){
+ static double score(HybridSolver.Patient x,HybridSolver.Rules r,String a,String baseline){return score(x,r,a,baseline,W);}
+ static double score(HybridSolver.Patient x,HybridSolver.Rules r,String a,String baseline,double[] weights){
   double risk=(1+reserve(x.blood()))*(r.hemophiliac()?1.8:1),heat=urgency(x.heat());
-  double[] v=new double[W.length];v[0]=progress(x,r,a);
+  double[] v=new double[weights.length];v[0]=progress(x,r,a);
   switch(a){
    case "Stitches" -> {
     v[1]=(x.n()==1?x.bleed():Math.min(2,x.bleed()))*risk;
@@ -49,7 +50,7 @@ final class LiveRiskPolicy {
   if(x.n()>0&&x.sleep()==1&&a.equals("Stitches")&&x.n()>1)v[10]=-1;
   if(x.bleed()>=2&&x.blood()<55&&!Set.of("Stitches","Clamp","Transfusion").contains(a))v[8]-=.75*risk;
   if(a.equals(baseline))v[11]=1;
-  double sum=0;for(int i=0;i<W.length;i++)sum+=W[i]*v[i];
+  double sum=0;for(int i=0;i<weights.length;i++)sum+=weights[i]*v[i];
   return sum;
  }
  /** Calm, fully modeled states use the table directly. Do not use this
