@@ -33,8 +33,14 @@ final class LiveStateGuard {
   // If the native panel provides the remaining shattered counter and confirms
   // the last splint, do not resurrect a completed ordinary bone objective.
   if(b<0&&previousBroken==1&&s>=0&&t.contains("splinted a broken bone")&&Engine.nativeComplete(raw))broken=0;
+  // A single-bone case with a reported successful splint and omitted
+  // counters is not permission to keep recommending repair. Mark the
+  // objective uncertain until explicitly re-observed or the case ends.
+  if(known!=null&&known.name().equals("Broken Arm")&&previousBroken==1&&b<0&&
+     t.contains("splinted a broken bone"))broken=0;
   if(b>=0)broken=b;
   if(s>=0)shattered=s;
+  if(known!=null&&known.name().equals("Broken Arm")&&shattered<0&&s<0)shattered=0;
   if(known!=null&&known.broken()==0&&known.shattered()==0&&broken<0&&shattered<0){broken=0;shattered=0;}
   // A fresh successful pin with corroborating changed counts may establish
   // the last shattered bone was repaired even when its counter disappears.
@@ -70,6 +76,19 @@ final class LiveStateGuard {
   if(n<0||n>12)return out("Reading incisions","Missing or implausible incision count");
   if(proposed.equals("Stitches")&&n==0&&!bleed)return out(a.contains("Ultrasound")&&known==null?"Ultrasound":"Reading objective tools","No observed bleeding or incision to stitch");
   if(known==null&&proposed.equals("Scalpel"))return pick(a,"Ultrasound","Confirm diagnosis before cutting");
+  // Do not infer that a cut is needed solely from a modifier when a
+  // single ordinary bone remains. OCR tool labels do not prove activation.
+  // Resolve contradictory access evidence explicitly instead of guessing.
+  if(known!=null&&known.name().equals("Broken Arm")&&n==0&&shattered==0){
+   if(broken==0&&(proposed.equals("Splint")||proposed.equals("Scalpel")||proposed.equals("Anesthetic"))){
+    if(bleed)return pick(a,"Stitches","Reported last splint; address remaining bleeding");
+    return out("Check completion","Reported last splint; verify terminal result");
+   }
+   if(broken==1&&(proposed.equals("Anesthetic")||proposed.equals("Scalpel")||proposed.equals("Splint"))){
+    if(tough)return out("Check splint availability","Tough-skin access requires independent confirmation");
+    return pick(a,"Splint","Single ordinary broken bone; no incision required");
+   }
+  }
   boolean boneCase=known!=null&&(known.broken()!=0||known.shattered()!=0)||shattered>0||broken>0;
   if(boneCase&&n>=0){
    if(shattered>0&&n>=gate){
