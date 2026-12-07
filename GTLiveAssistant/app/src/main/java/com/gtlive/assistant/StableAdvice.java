@@ -87,6 +87,33 @@ public final class StableAdvice {
     autoReason="Cut blocked: verified sedation and incision count required";
     return "Reading status";
    }
+   int n=LiveStateGuard.incision(t);
+   var known=liveGuard.known;
+   var context=brain.context();
+   if(tool.equals("Scalpel")&&known!=null){
+    int gate=liveGuard.tough?2:1;
+    boolean depthNeeded=!context.fixed()&&!context.unlocked()&&known.fix()||
+      (known.name().equals("Nose Job")||known.name().equals("Broken Everything"))&&!context.opened();
+    int required=depthNeeded?Math.max(known.depth(),liveGuard.tough?2:0):0;
+    if(liveGuard.shattered>0)required=Math.max(required,gate);
+    if(liveGuard.tough&&(liveGuard.broken>0||known.fix()&&!context.fixed()))required=Math.max(required,gate);
+    if(n>=required){
+     autoReason="Cut blocked: no verified outstanding incision requirement";
+     return "Check repair access";
+    }
+   }
+   if(tool.equals("Pins")&&(n<1||liveGuard.shattered<=0)){
+    autoReason="Pin blocked: open incision and positive shattered-bone objective required";
+    return "Reading bones";
+   }
+   if(tool.equals("Splint")&&liveGuard.broken<=0){
+    autoReason="Splint blocked: positive broken-bone objective required";
+    return "Reading bones";
+   }
+   if(tool.equals("Defibrillator")&&!observedStatus.equals("heart stopped")){
+    autoReason="Shock blocked: no observed cardiac arrest";
+    return "Reading status";
+   }
    if(tool.equals("Fix it")&&brain.context().fixed()){
     autoReason="Repair already reported complete";
     return "Check completion";
