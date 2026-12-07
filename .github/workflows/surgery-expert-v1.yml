@@ -18,3 +18,8 @@ jobs:
           mkdir -p /tmp/expert-v1
           javac -d /tmp/expert-v1 "$p/GameKnowledge.java" "$p/ExpertSolverV1.java" "$p/ExpertSolverV1Audit.java"
           java -cp /tmp/expert-v1 com.gtlive.assistant.ExpertSolverV1Audit
+      - name: Compile and test offline perception evidence decoder
+        run: |
+          p=GTLiveAssistant/app/src/main/java/com/gtlive/assistant
+          javac -cp /tmp/expert-v1 -d /tmp/expert-v1 "$p/PracticePerceptionV1.java" "$p/PracticePerceptionV1Audit.java"
+          java -cp /tmp/expert-v1 com.gtlive.assistant.PracticePerceptionV1Audit
