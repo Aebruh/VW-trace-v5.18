@@ -5,7 +5,7 @@ import java.util.regex.*;
  * must not disagree on critical facts. This class never predicts hidden values. */
 final class PatientFields {
  record Field(String name,String value,boolean invalid,boolean conflict){}
- private static final Pattern INC=Pattern.compile("(?i)\\bincisions?\\s*[:;\\-]?\\s*(\\d+)(?![\\d.,])");
+ private static final Pattern INC=Pattern.compile("(?i)\\bincisions?\\s*[:;\\-]?\\s*(\\d+)(?![\\d.,a-z])");
  private static final Pattern TEMP=Pattern.compile("(?i)\\btemp(?:erature)?\\s*[:;\\-]?\\s*(\\d+(?:[.,]\\d+)?)(?![\\d.,])");
  private static final Pattern BROKEN=Pattern.compile("(?i)(?<![a-z0-9.,])([0-9]+)\\s+broken\\b");
  private static final Pattern SHATTERED=Pattern.compile("(?i)(?<![a-z0-9.,])([0-9]+)\\s+shattered\\b");
@@ -44,6 +44,8 @@ final class PatientFields {
   // label followed by an inventory number on the next visual row.
   List<Field> fields=inspect(raw);
   if(fields.get(0).value().isEmpty()&&!Engine.inc(t).isEmpty())return "incisions";
+  if(fields.get(2).value().isEmpty()&&!Engine.get(t,"(\\d+)\\s+broken").isEmpty())return "broken";
+  if(fields.get(3).value().isEmpty()&&!Engine.get(t,"(\\d+)\\s+shattered").isEmpty())return "shattered";
   if(fields.get(1).value().isEmpty()&&!Engine.temp(t).isEmpty())return "temperature";
   return "";
  }
@@ -84,6 +86,9 @@ final class PatientFields {
   String inconsistent=reconcile(good,good.replace("1 shattered","0 shattered"));
   check(planner.nextAuto(inconsistent,false).equals("Reading shattered"),"conflict rejected by live planner");
   check(planner.nextAuto(good,false).equals("Pins"),"memory preserved after disagreement");
-  System.out.println("16 patient-field perception assertions passed");
+  check(issue("Incisions: 1.5").equals("incisions"),"fractional incision");
+  check(issue("Bones: 2.5 broken").equals("broken"),"fractional bone counter");
+  check(issue("Incisions: 999999999999999999999").equals("incisions"),"overflow count");
+  System.out.println("19 patient-field perception assertions passed");
  }
 }
