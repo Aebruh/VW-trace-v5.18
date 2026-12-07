@@ -1,0 +1,44 @@
+name: Static OCR runtime smoke test
+on:
+  push:
+    branches: [surgery-expert-v1]
+    paths: ['.github/workflows/static-ocr-runtime-smoke.yml']
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pretrained OCR runtime
+        run: python -m pip install 'rapidocr>=3.10,<4' onnxruntime pillow
+      - name: Verify recognition on synthetic document text only
+        run: |
+          python - <<'PY'
+          import importlib.metadata as md
+          import time
+          from PIL import Image,ImageDraw,ImageFont
+          from rapidocr import RapidOCR
+          font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 28)
+          examples=["Reference sample","Invoice number 42","98.6","123.45","Document review"]
+          engine=RapidOCR()
+          ok=0
+          for i,label in enumerate(examples):
+              im=Image.new("RGB",(340,52),"white")
+              ImageDraw.Draw(im).text((8,8),label,font=font,fill="black")
+              path=f"/tmp/static-text-{i}.png"
+              im.save(path)
+              start=time.perf_counter()
+              result=engine(path,use_det=False,use_cls=False,use_rec=True)
+              elapsed=1000*(time.perf_counter()-start)
+              lines=getattr(result,"txts",None)
+              text=lines[0] if lines is not None and len(lines)==1 else ""
+              match=text==label
+              ok+=match
+              print(f"SYNTHETIC {label!r} -> {text!r}; {elapsed:.2f} ms; exact={match}")
+          print(f"Runtime versions: RapidOCR {md.version('rapidocr')}; ONNX Runtime {md.version('onnxruntime')}")
+          print(f"Synthetic static document smoke result: {ok}/{len(examples)}; not gameplay accuracy")
+          if not ok: raise SystemExit("No successful exact recognition")
+          PY
