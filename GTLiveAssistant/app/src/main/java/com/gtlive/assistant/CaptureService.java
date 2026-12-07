@@ -114,7 +114,7 @@ public class CaptureService extends Service {
    if(sw!=size.x||sh!=size.y||sw!=width||sh!=height){disableAuto("Auto stopped: capture coordinates changed");return;}
    long now=SystemClock.elapsedRealtime();if(now-frameTime>1800){autoPhase="SCAN: discarding stale frame";return;}
    gate.progress(fingerprint);
-   if(verifiedFingerprint.isEmpty()){verifiedFingerprint=fingerprint;lastVerifiedProgress=now;}else if(!fingerprint.equals(verifiedFingerprint)){verifiedFingerprint=fingerprint;lastVerifiedProgress=now;autoUnresolved=0;}
+   if(verifiedFingerprint.isEmpty()){verifiedFingerprint=fingerprint;lastVerifiedProgress=now;}else if(ObservationEvidence.meaningfulChange(verifiedFingerprint,fingerprint)){verifiedFingerprint=fingerprint;lastVerifiedProgress=now;autoUnresolved=0;}
    // Timeout alone must not prevent the bounded missed-tap recovery in AutoGate.
    int[] ab=new int[2];autoButton.getLocationOnScreen(ab);
    if(new Rect(ab[0],ab[1],ab[0]+autoButton.getWidth(),ab[1]+autoButton.getHeight()).contains((int)tx,(int)ty)){disableAuto("Move Auto button away from tool");return;}
