@@ -41,11 +41,12 @@ public final class AutoGate {
   String b=Engine.get(t,"(\\d+)\\s+broken"),sh=Engine.get(t,"(\\d+)\\s+shattered");
   String feedback=Engine.get(t,"((?:you\\s+(?:made|mopped|stitched|splinted|scanned|sanitized|disinfected|used|fixed|pinned|gave|applied|failed|performed)|the patient falls into)[^.]{0,90})");
   if(t.contains("electrocuted yourself"))feedback="electrocuted yourself";
+  feedback=feedback.replace('|',' ');
   String site=Engine.get(t,"operation site\\s*[:;]?\\s*(unsanitary|unclean|not sanitized|clean)");
   java.util.List<String> tools=new java.util.ArrayList<>(Engine.available(raw));java.util.Collections.sort(tools);
   // Include stock only when the OCR associates a count with an actual tool.
   StringBuilder stock=new StringBuilder();
-  for(String tool:tools){String count=Engine.get(t,"stock "+Engine.label(tool)+"\\s*(\\d{1,3})(?!\\d)");if(count.isEmpty())count=Engine.get(t,Engine.label(tool)+"\\s*(\\d{1,3})(?!\\d)");if(!count.isEmpty())stock.append(tool).append(count).append(';');}
+  for(String tool:tools){String count=Engine.get(t,"stock "+Engine.label(tool)+"\\s*(\\d{1,3})(?!\\d)");if(!count.isEmpty())stock.append(tool).append(count).append(';');}
   String diagnosis=GameKnowledge.identify(t)==null?"unknown":GameKnowledge.identify(t).name();
   return diagnosis+"|"+Engine.get(t,"growpedia log count:\\s*(\\d+)")+"|"+p+"|"+s+"|"+n+"|"+temp+"|"+b+"|"+sh+"|"+site+"|"+feedback+"|"+tools+"|"+stock;
  }
@@ -71,6 +72,9 @@ public final class AutoGate {
   g.reset();String zero="Nose Job|0|strong|unconscious|0|98.6|||clean|";String one="Nose Job|0|strong|unconscious|1|98.6|||clean|";
   if(g.offer("Stitches",one,100,100,25000)||g.offer("Stitches",zero,100,100,25100))throw new AssertionError("contradictory structural state");
   if(!fingerprint("Surg-E\nPulse: Strong Status: Unconscious\nTemp: 98.6\nIncisions: 175").isEmpty())throw new AssertionError("invalid incision fingerprint");
-  System.out.println("18 tap-gate behavior checks passed");
+  String clean="Surg-E\nPulse: Strong Status: Unconscious\nTemp: 98.6\nIncisions: 1\nPins 175 Stitches 188\nGive up!";
+  if(!fingerprint(clean).endsWith("|"))throw new AssertionError("unverified stock in fingerprint");
+  if(!fingerprint(clean+"\nStock Pins 8").endsWith("|Pins8;"))throw new AssertionError("verified stock");
+  System.out.println("20 tap-gate behavior checks passed");
  }
 }
