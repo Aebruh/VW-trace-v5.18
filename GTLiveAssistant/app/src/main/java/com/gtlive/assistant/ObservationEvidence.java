@@ -23,8 +23,63 @@ final class ObservationEvidence {
   for(String tool:x.keySet())if(y.containsKey(tool)&&y.get(tool)==x.get(tool)-1)return true;
   return false;
  }
+ /** A response must be attributable to the tool that was dispatched.
+  * Consumption confirms a turn, not a successful repair. Unrelated OCR
+  * changes cannot authorize another tool. */
+ static boolean responseFor(String action,String old,String next){
+  if(old.equals(next)||next.isEmpty())return false;
+  if(!structured(old)||!structured(next))return meaningfulChange(old,next);
+  String[] a=fields(old),b=fields(next);
+  if(!a[1].isEmpty()&&!b[1].isEmpty()&&!a[1].equals(b[1]))return true;
+  var before=stock(a[11]);var after=stock(b[11]);
+  if(before.containsKey(action)&&after.containsKey(action)&&after.get(action)==before.get(action)-1)return true;
+  String oldFeedback=feedback(a[9]),newFeedback=feedback(b[9]);
+  if(!newFeedback.equals(oldFeedback)&&belongs(action,newFeedback))return true;
+  return switch(action){
+   case "Scalpel" -> delta(a,b,4)==1;
+   case "Stitches" -> delta(a,b,4)==-1||markerChanged(a,b,"bleed");
+   case "Pins" -> delta(a,b,7)==-1&& (delta(a,b,6)==1||a[6].isEmpty()||b[6].isEmpty());
+   case "Splint" -> delta(a,b,6)==-1;
+   case "Ultrasound" -> a[0].equals("unknown")&&!b[0].equals("unknown");
+   case "Anesthetic" -> statusRank(b[3])>statusRank(a[3])&&statusRank(a[3])>=0;
+   case "Defibrillator" -> a[3].equals("heart stopped")&&!b[3].isEmpty()&&!b[3].equals("heart stopped");
+   case "Transfusion" -> pulseRank(b[2])>pulseRank(a[2])&&pulseRank(a[2])>=0;
+   case "Antibiotics" -> lower(a[5],b[5]);
+   case "Antiseptic" -> !a[8].isEmpty()&&!b[8].isEmpty()&&!a[8].equals(b[8]);
+   case "Sponge" -> markerChanged(a,b,"sight");
+   case "Clamp" -> markerChanged(a,b,"bleed");
+   default -> false;
+  };
+ }
+ static int delta(String[] a,String[] b,int i){try{return Integer.parseInt(b[i])-Integer.parseInt(a[i]);}catch(Exception ignored){return Integer.MIN_VALUE;}}
+ static int statusRank(String s){return switch(s){case "awake"->0;case "coming to"->1;case "unconscious","unconsious"->2;case "near coma"->3;default->-1;};}
+ static int pulseRank(String s){return switch(s){case "extremely weak"->0;case "weak"->1;case "steady"->2;case "strong"->3;default->-1;};}
+ static boolean lower(String a,String b){try{return Double.parseDouble(b)<Double.parseDouble(a)-.005;}catch(Exception ignored){return false;}}
+ static String marker(String s,String label){return Engine.get(s,";"+label+"=([a-z_]+)");}
+ static boolean markerChanged(String[]a,String[]b,String label){String x=marker(a[9],label),y=marker(b[9],label);return !x.isEmpty()&&!y.isEmpty()&&!x.equals(y);}
+ static boolean belongs(String action,String f){
+  return switch(action){
+   case "Scalpel" -> f.equals("you made")||f.startsWith("scalpel_")||f.equals("overcut");
+   case "Stitches" -> f.equals("you stitched")||f.startsWith("stitches_");
+   case "Pins" -> f.equals("you pinned")||f.startsWith("pins_");
+   case "Splint" -> f.equals("you splinted")||f.startsWith("splint_");
+   case "Ultrasound" -> f.equals("you scanned")||f.startsWith("ultrasound_");
+   case "Anesthetic" -> f.equals("the patient falls into")||f.startsWith("anesthetic_");
+   case "Sponge" -> f.equals("you mopped")||f.startsWith("sponge_");
+   case "Clamp" -> f.startsWith("clamp_");
+   case "Transfusion" -> f.startsWith("transfusion_");
+   case "Defibrillator" -> f.equals("shock_failed")||f.startsWith("defibrillator_");
+   case "Antiseptic" -> f.equals("you sanitized")||f.equals("you disinfected")||f.startsWith("antiseptic_");
+   case "Lab Kit" -> f.equals("you performed")||f.startsWith("lab_");
+   case "Antibiotics" -> f.startsWith("antibiotics_");
+   case "Fix it" -> f.equals("you fixed")||f.startsWith("fix_");
+   case "Love Mallet" -> f.startsWith("mallet_");
+   default -> false;
+  };
+ }
  static String feedback(String s){
   String t=Engine.flat(s);
+  String code=Engine.get(t,";receipt=([a-z_]+)");if(!code.isEmpty())return code;
   if(t.contains("electrocuted yourself"))return "shock_failed";
   return Engine.get(t,"((?:you (?:made|mopped|stitched|splinted|scanned|sanitized|disinfected|used|fixed|pinned|gave|applied|failed|performed)|the patient falls into))");
  }
@@ -49,6 +104,14 @@ final class ObservationEvidence {
   check(meaningfulChange(a,a.replace("Pins8;","Pins7;")),"consumption evidence");
   check(meaningfulChange(a,a.replace("you made an incision","you pinned a shattered bone")),"new action feedback");
   check(meaningfulChange(a.replace("Broken Everything","unknown"),a),"diagnosis established");
-  System.out.println("12 observation-progress evidence checks passed");
+  check(!responseFor("Pins",a,a.replace("98.60","99.1")),"unrelated fever does not confirm pin");
+  check(!responseFor("Pins",a,a.replace("Scalpel10;","Scalpel9;")),"unrelated stock");
+  check(responseFor("Pins",a,a.replace("Pins8;","Pins7;")),"requested tool consumption");
+  check(responseFor("Pins",a,a.replace("|0|4|","|1|3|")),"observed pin effect");
+  check(responseFor("Scalpel",a,a.replace("|2|98","|3|98")),"observed incision effect");
+  check(!responseFor("Scalpel",a,a.replace("|2|98","|1|98")),"wrong incision direction");
+  check(responseFor("Pins",a,a.replace("you made an incision",";receipt=pins_fail")),"pin failure feedback");
+  check(!responseFor("Splint",a,a.replace("you made an incision",";receipt=pins_fail")),"wrong tool failure feedback");
+  System.out.println("20 observation-progress and action-response evidence checks passed");
  }
 }
