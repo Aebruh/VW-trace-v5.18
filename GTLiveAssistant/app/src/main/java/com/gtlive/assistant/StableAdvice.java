@@ -15,6 +15,8 @@ public final class StableAdvice {
  public String reason(){return autoReason.isEmpty()?brain.reason():autoReason;}
  private int votes=0;
  private long pendingSince=0;
+ // Consume dose authorization as soon as the gesture is accepted, not on a later OCR guess.
+ public synchronized void doseDispatched(){sedation.doseDispatched();memoAction=memoRaw=memoReason="";memoAt=0;}
  public boolean needsConfirmation(){return votes>0;}
  public synchronized void resetDisplay(){shown="";pending="";state="";votes=0;pendingSince=0;memoRaw=memoAction=memoReason="";memoAt=0;}
  public synchronized void reset(){resetDisplay();brain.reset();sedation.reset();liveGuard.reset();autoReason="";lastEvaluation=null;}
