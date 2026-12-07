@@ -76,6 +76,14 @@ final class PatientFields {
   check(conflict(fixed).isEmpty()&&Engine.inc(Engine.flat(fixed)).equals("0"),"independent count repair");
   check(conflict(reconcile("Temp: 98.60","Temp: 98.6")).isEmpty(),"equivalent temperature");
   check(conflict(reconcile("Incisions: 188","Incisions: 174")).equals("incisions"),"no valid reread");
-  System.out.println("12 patient-field perception assertions passed");
+  String bones=reconcile("Incisions: 1","Incisions: 1\nBones: 2 broken, 1 shattered");
+  check(conflict(bones).isEmpty()&&Engine.get(Engine.flat(bones),"(\\d+)\\s+shattered").equals("1"),"recover omitted bone row");
+  var planner=new StableAdvice();
+  String good="Surg-E\nDiagnosis: Broken Everything\nPulse: Strong Status: Unconscious\nTemp: 98.6\nIncisions: 1\nBones: 0 broken, 1 shattered\nPins Splint Stitches Scalpel Anesthetic Sponge\nGive up!";
+  check(planner.nextAuto(good,false).equals("Pins"),"baseline remaining pin");
+  String inconsistent=reconcile(good,good.replace("1 shattered","0 shattered"));
+  check(planner.nextAuto(inconsistent,false).equals("Reading shattered"),"conflict rejected by live planner");
+  check(planner.nextAuto(good,false).equals("Pins"),"memory preserved after disagreement");
+  System.out.println("16 patient-field perception assertions passed");
  }
 }
