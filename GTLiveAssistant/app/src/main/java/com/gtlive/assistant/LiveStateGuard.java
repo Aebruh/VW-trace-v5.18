@@ -29,13 +29,14 @@ final class LiveStateGuard {
   int b=count(t,"(\\d+)\\s+broken"),s=count(t,"(\\d+)\\s+shattered");
   // Counter omissions are common in these logs. Only explicitly observed
   // values or diagnosis profiles without a bone objective establish zero.
+  int previousBroken=broken;
   if(b>=0)broken=b;
   if(s>=0)shattered=s;
   if(known!=null&&known.broken()==0&&known.shattered()==0&&broken<0&&shattered<0){broken=0;shattered=0;}
   // A fresh successful pin with corroborating changed counts may establish
   // the last shattered bone was repaired even when its counter disappears.
   // Without corroboration, retain the positive count and require a reread.
-  if(s<0&&shattered==1&&b>=0&&t.contains("pinned a shattered bone")&&b>0&&
+  if(s<0&&shattered==1&&previousBroken>=0&&b==previousBroken+1&&t.contains("pinned a shattered bone")&&
      a.contains("Splint")&&!a.contains("Pins")&&Engine.nativeComplete(raw))shattered=0;
   String enriched=raw;
   if(known!=null&&c==null&&!fresh(t,a)){
@@ -51,7 +52,8 @@ final class LiveStateGuard {
  String pick(Set<String>a,String action,String reason){return out(a.contains(action)?action:"Find "+action,reason);}
  String guard(String raw,String proposed,boolean green){
   String t=Engine.flat(raw);var a=Engine.available(raw);
-  if(!Engine.nativeTitle(t)||terminal(t))return proposed;
+  if(terminal(t))return proposed;
+  if(!Engine.nativeTitle(t))return active&&!t.contains("growpedia panel")&&!t.contains("miwamiwa")&&a.contains(proposed)?out("Reading panel title","Previously native panel; verify current title"):proposed;
   int n=incision(t);String pulse=Engine.pulse(t),status=Engine.status(t),ts=Engine.temp(t);
   double heat=ts.isEmpty()?Double.NaN:Double.parseDouble(ts);
   int gate=tough?2:1;
