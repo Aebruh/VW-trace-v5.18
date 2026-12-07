@@ -58,6 +58,7 @@ public final class TacticalPlanner {
   // Four verified cuts after a witnessed initial dose imply at most five
   // turns remain, under the published normal nine-turn rule. Use an extra
   // turn of margin rather than trusting an inferred low counter.
+  void doseDispatched(){witnessedDose=false;cutHighWater=-1;confirmedCuts=0;last="Anesthetic";}
   boolean preventiveSafe(){return !hyper&&witnessedDose&&confirmedCuts>=4&&
    (status.equals("unconscious")||status.equals("unconsious"))&&!last.equals("Anesthetic");}
   boolean canRefresh(){return preventiveSafe()||
