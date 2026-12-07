@@ -24,10 +24,14 @@ final class ObservationJournal {
   List<String> mods=new ArrayList<>();for(String m:List.of("tough skin","hyperactive","hemophiliac","antibiotic-resistant","absolutely filthy","vicious","love struck"))if(t.contains(m))mods.add(m);
   Set<String> tools=Engine.available(raw);List<String> labels=new ArrayList<>(tools);Collections.sort(labels);
   String fail=Engine.get(t,"skill\\s*fail\\s*\\(?\\s*(\\d+(?:\\.\\d+)?)\\s*%");
+  String feedback=feedbackCode(t);
+  return String.join(",",c==null?"unknown":c.name(),pulse,status,temp,inc,b,s,site,bleed,visibility,fever,String.join("|",mods),String.join("|",labels),fail,feedback,event);
+ }
+ static String feedbackCode(String t){
   String feedback="";
   String[][] messages={{"electrocuted yourself","defibrillator_fail"},{"eat the sponge","sponge_fail"},{"inhaling all the anesthetic","anesthetic_fail"},{"tied yourself up","stitches_fail"},{"nasty scar","scalpel_fail"},{"scanned the nurse","ultrasound_fail"},{"spilled antiseptic","antiseptic_fail"},{"screwed it up","fix_fail"},{"contaminated the sample","lab_fail"},{"wrong medication","antibiotics_fail"},{"spilled blood everywhere","transfusion_fail"},{"somehow cut the patient","splint_fail"},{"jabbed the pin","pins_fail"},{"clamp fell","clamp_fail"},{"clamped your nose","clamp_fail"},{"falls into a deep sleep","anesthetic_success"},{"clamped some blood vessels","clamp_success"},{"transfused several pints","transfusion_success"},{"used antibiotics","antibiotics_success"},{"disinfected the operating site","antiseptic_success"},{"performed lab work","lab_success"},{"stitched up","stitches_success"},{"pinned a shattered bone","pins_success"},{"splinted a broken bone","splint_success"},{"made an incision","scalpel_success"},{"stabbed the patient in a vital organ","overcut"},{"howls in their sleep","lupus_event"},{"guts burst","mold_event"},{"heart to stop","arrest_event"},{"screams and flails","awake_open"}};
   for(String[] m:messages)if(t.contains(m[0])){feedback=m[1];break;}
-  return String.join(",",c==null?"unknown":c.name(),pulse,status,temp,inc,b,s,site,bleed,visibility,fever,String.join("|",mods),String.join("|",labels),fail,feedback,event);
+  return feedback;
  }
  synchronized void observe(String raw,boolean green)throws IOException{
   String row=observed(raw,green);if(row.isEmpty()){pending="";votes=0;return;}
