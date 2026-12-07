@@ -39,8 +39,9 @@ public final class FieldRepair {
   if(Engine.status(r).isEmpty()&&!Engine.status(e).isEmpty())out.append("\nStatus: ").append(Engine.status(e));
   if(Engine.temp(r).isEmpty()&&!Engine.temp(e).isEmpty())out.append("\nTemp: ").append(Engine.temp(e));
   if(Engine.inc(r).isEmpty()&&validIncision(Engine.inc(e)))out.append("\nIncisions: ").append(Engine.inc(e));
-  if(e.contains("bones")&&r.contains("bones")){
+  if(e.contains("bones")){
    String b=Engine.get(e,"(\\d+)\\s+broken"),sh=Engine.get(e,"(\\d+)\\s+shattered");
+   if(!r.contains("bones")&&(!b.isEmpty()||!sh.isEmpty()))out.append("\nBones:");
    if(!b.isEmpty()&&Engine.get(r,"(\\d+)\\s+broken").isEmpty())out.append("\n").append(b).append(" broken");
    if(!sh.isEmpty()&&Engine.get(r,"(\\d+)\\s+shattered").isEmpty())out.append("\n").append(sh).append(" shattered");
   }
