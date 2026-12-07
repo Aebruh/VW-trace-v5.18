@@ -11,6 +11,11 @@ public final class ReachableTablebase {
  record Arc(int from,int cost){}
  record Q(int id,int cost){}
  final Map<Key,Map<Integer,Integer>> book=new HashMap<>();
+ private SurgeryTablebase dense;
+ synchronized boolean precomputedReady(){return dense!=null;}
+ synchronized void loadDense(InputStream in)throws IOException{
+  SurgeryTablebase loaded=new SurgeryTablebase();loaded.load(in);dense=loaded;
+ }
  static final Map<SurgeryTablebase.Profile,Map<Integer,Integer>> fallback=new HashMap<>();
  static int phase(GameKnowledge.Case c,SurgeryTablebase.Profile p){
   boolean depthOnly=c.name().equals("Nose Job")||c.name().equals("Broken Everything");
@@ -66,10 +71,15 @@ public final class ReachableTablebase {
   if(c!=null){
    Key k=new Key(GameKnowledge.CASES.indexOf(c),p);
    if(p.equals(profile(c,p.tough()))){
-    Map<Integer,Integer> row=book.computeIfAbsent(k,ignored->generate(p,roots(c,p)));
-    Integer hit=row.get(s.id());if(hit!=null)return hit;
+    Map<Integer,Integer> row=book.get(k);
+    if(row==null&&dense==null)row=book.computeIfAbsent(k,ignored->generate(p,roots(c,p)));
+    if(row!=null){Integer hit=row.get(s.id());if(hit!=null)return hit;}
    }
   }
+  // The full bounded structural abstraction is also generated and verified
+  // before packaging. Out-of-book observations can use an indexed lookup
+  // rather than constructing a graph on the device.
+  if(dense!=null)return dense.value(p,s);
   // Real evidence outside the precomputed envelope is not discarded.
   // Compute only the structural graph reachable from the observed position.
   synchronized(fallback){
