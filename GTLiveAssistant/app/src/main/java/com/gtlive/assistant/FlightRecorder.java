@@ -29,6 +29,9 @@ final class FlightRecorder {
   if(s==null)return "unknown";
   if(s.startsWith("Unable to locate")||s.startsWith("Find "))return "tool_not_located";
   if(s.startsWith("Waiting"))return "waiting_for_response";
+  if(s.startsWith("Confirming"))return "target_confirmation";
+  if(s.contains("no verified progress"))return "watchdog_pause";
+  if(s.startsWith("Check completion"))return "completion_unconfirmed";
   if(s.contains("OCR")||s.startsWith("Reading"))return "recognition";
   if(s.contains("Panel")||s.contains("panel"))return "panel_missing";
   if(s.contains("Gesture"))return "gesture_issue";
@@ -69,14 +72,19 @@ final class FlightRecorder {
   lastWait=category;lastWaitMs=now;write("unresolved","",category);
  }
  synchronized void event(String event,String action,String detail){write(event,tool(action),detail);}
- private void write(String event,String action,String detail){
+ synchronized void requested(String raw,boolean g,String action){
+  String row=ObservationJournal.observed(raw,g);
+  writeSnapshot("tap_requested",tool(action),row.isEmpty()?"dispatch_unreadable":"dispatch",row,g);
+ }
+ private void write(String event,String action,String detail){writeSnapshot(event,action,detail,state,green);}
+ private void writeSnapshot(String event,String action,String detail,String snapshot,boolean snapshotGreen){
   if(failed||file.length()>=MAX)return;
   // All event/detail arguments are fixed internal labels; validate defensively.
   if(!event.matches("[a-z_]{1,40}")||!detail.matches("[a-z_]{0,60}"))return;
   try(Writer w=new BufferedWriter(new FileWriter(file,true))){
    if(file.length()==0)w.write(HEADER+"\n");
-   String data=state.isEmpty()?",,,,,,,,,,,,,,,":state;
-   w.write(session+","+(++seq)+","+ms()+","+event+","+action+","+detail+","+auto+","+green+","+data+"\n");
+   String data=snapshot.isEmpty()?",,,,,,,,,,,,,,,":snapshot;
+   w.write(session+","+(++seq)+","+ms()+","+event+","+action+","+detail+","+auto+","+snapshotGreen+","+data+"\n");
   }catch(IOException e){failed=true;}
  }
  public static void main(String[]args)throws Exception{
@@ -85,11 +93,11 @@ final class FlightRecorder {
    String raw="Surg-E\nDiagnosis: Brain Tumor\nPulse: Strong Status: Unconscious\nTemp: 98.84 Operation site: Clean\nIncisions: 4\nAnesthetic Scalpel Stitches Sponge\nprivate chat 123456";
    r.frame(raw,true,true,"Stitches","close incision private name");
    r.frame(raw,true,true,"Stitches","close incision private name");
-   r.event("tap_requested","Stitches","dispatch");r.event("gesture_result","Stitches","completed");
+   r.requested(raw.replace("Incisions: 4","Incisions: 3"),true,"Stitches");r.event("gesture_result","Stitches","completed");
    r.waitFor("Waiting for changed game state");r.waitFor("Waiting for changed game state");
    r.terminal("surgery successful");
    String s=new String(java.nio.file.Files.readAllBytes(f.toPath()),java.nio.charset.StandardCharsets.UTF_8);
-   if(s.contains("private")||s.contains("123456")||!s.contains(",Stitches,incision,true,true,Brain Tumor")||!s.contains(",terminal,,completed,")||s.lines().count()!=7)throw new AssertionError(s);
+   if(s.contains("private")||s.contains("123456")||!s.contains(",Stitches,incision,true,true,Brain Tumor")||!s.contains(",terminal,,completed,")||!s.contains(",tap_requested,Stitches,dispatch,true,true,Brain Tumor,strong,unconscious,98.84,3,")||s.lines().count()!=7)throw new AssertionError(s);
    int cols=HEADER.split(",",-1).length;
    for(String line:s.split("\n"))if(line.split(",",-1).length!=cols)throw new AssertionError("column mismatch "+line);
    System.out.println("Flight recorder privacy, deduplication, terminal and event tests passed");
