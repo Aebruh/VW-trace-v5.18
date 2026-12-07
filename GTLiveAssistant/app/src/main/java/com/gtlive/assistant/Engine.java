@@ -58,7 +58,8 @@ public final class Engine {
   String t=flat(raw);Set<String>a=available(raw);
   if(!nativeComplete(raw)||blind(t)||a.contains("Ultrasound")||t.contains("not been diagnosed"))return raw;
   String b=get(t,"(\\d+)\\s+broken"),s=get(t,"(\\d+)\\s+shattered");
-  if(!t.contains("bones")&&b.isEmpty()&&s.isEmpty()&&a.contains("Splint")&&a.contains("Stitches"))return raw+"\nBones: 0 broken, 0 shattered";
+  var diagnosis=GameKnowledge.identify(t);
+  if(!t.contains("bones")&&b.isEmpty()&&s.isEmpty()&&diagnosis!=null&&diagnosis.broken()==0&&diagnosis.shattered()==0)return raw+"\nBones: 0 broken, 0 shattered";
   // A well-formed single-counter line with no trailing comma is native UI.
   for(String line:norm(raw).split("\\n")){
    if(b.isEmpty()&&line.matches(".*\\bbones\\s*:\\s*\\d+\\s+shattered\\s*"))return raw+"\n0 broken";
