@@ -1,0 +1,20 @@
+name: Expert solver V1 offline audit
+on:
+  push:
+    branches: [surgery-expert-v1]
+  workflow_dispatch:
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and test standalone expert solver
+        run: |
+          p=GTLiveAssistant/app/src/main/java/com/gtlive/assistant
+          mkdir -p /tmp/expert-v1
+          javac -d /tmp/expert-v1 "$p/GameKnowledge.java" "$p/ExpertSolverV1.java" "$p/ExpertSolverV1Audit.java"
+          java -cp /tmp/expert-v1 com.gtlive.assistant.ExpertSolverV1Audit
