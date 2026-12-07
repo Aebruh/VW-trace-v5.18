@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 android { namespace 'com.gtlive.assistant'; compileSdk 35
- defaultConfig { applicationId 'com.gtlive.assistant.rl'; minSdk 34; targetSdk 35; versionCode 7; versionName '7.0-perception-diagnostics' }
+ defaultConfig { applicationId 'com.gtlive.assistant.rl'; minSdk 34; targetSdk 35; versionCode 8; versionName '8.0-observation-validation' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies { implementation 'com.google.mlkit:text-recognition:16.0.1' }
