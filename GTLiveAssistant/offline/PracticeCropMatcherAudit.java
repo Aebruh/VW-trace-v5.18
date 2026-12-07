@@ -33,9 +33,9 @@ public final class PracticeCropMatcherAudit {
   for(String label:List.of("","garbage","999","Unknown","!@#","12.5")){
    if(m.classify(draw(label,20,0,0,240,0,false),.20,.06).accepted())unknownAccepted++;
   }
+  System.out.printf(java.util.Locale.ROOT,"Synthetic offline crop audit: %d correct, %d wrong, %d abstained, %d unknown accepted; mean %.3f ms per crop. Not a real-game or phone benchmark.%n",correct,wrong,abstained,unknownAccepted,time/1e6/(LABELS.length*30));
   check(wrong==0,"accepted wrong synthetic label");
   check(unknownAccepted==0,"accepted out-of-vocabulary synthetic crop");
   check(correct>=LABELS.length*30*.8,"synthetic coverage below 80%");
-  System.out.printf(java.util.Locale.ROOT,"Synthetic offline crop audit: %d correct, %d wrong, %d abstained, %d unknown accepted; mean %.3f ms per crop. Not a real-game or phone benchmark.%n",correct,wrong,abstained,unknownAccepted,time/1e6/(LABELS.length*30));
  }
 }
