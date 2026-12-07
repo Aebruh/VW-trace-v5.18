@@ -66,9 +66,11 @@ public final class StableAdvice {
   }
   String prepared=liveGuard.prepare(raw,green);
   String proposed=nextAutoCore(prepared,green);
-  String guarded=liveGuard.guard(prepared,proposed,green);
+  String recovery=FailureRecovery.recommend(prepared,proposed);
+  if(!recovery.equals(proposed))autoReason="Observed skill failure: stabilize complication before repair";
+  String guarded=liveGuard.guard(prepared,recovery,green);
   if(guarded.equals("Anesthetic")&&Engine.nativeTitle(t)&&Engine.status(t).equals("near coma")){autoReason="Observed near coma; do not add anesthesia";return "Reading status";}
-  if(!guarded.equals(proposed))autoReason="Live state guard: "+liveGuard.why;
+  if(!guarded.equals(recovery))autoReason="Live state guard: "+liveGuard.why;
   return guarded;
  }
  private String nextAutoCore(String raw,boolean green){
