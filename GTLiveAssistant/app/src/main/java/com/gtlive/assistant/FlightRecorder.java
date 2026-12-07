@@ -72,6 +72,16 @@ final class FlightRecorder {
   lastWait=category;lastWaitMs=now;write("unresolved","",category);
  }
  synchronized void event(String event,String action,String detail){write(event,tool(action),detail);}
+ /** Separate, bounded CSV with elapsed durations only; no raw screen data. */
+ synchronized void timing(String phase,String action,long elapsed){
+  if(!Set.of("capture_to_dispatch","recognition_and_planning","target_location","dispatch_to_receipt","gesture_callback","between_dispatches").contains(phase)||elapsed<0||elapsed>600000)return;
+  File target=new File(file.getParentFile(),"surgery-timing.csv");
+  if(target.length()>=2_000_000)return;
+  try(Writer w=new BufferedWriter(new FileWriter(target,true))){
+   if(target.length()==0)w.write("session,elapsed_ms,phase,tool,duration_ms\n");
+   w.write(session+","+ms()+","+phase+","+tool(action)+","+elapsed+"\n");
+  }catch(IOException ignored){}
+ }
  synchronized void requested(String raw,boolean g,String action){
   String row=ObservationJournal.observed(raw,g);
   writeSnapshot("tap_requested",tool(action),row.isEmpty()?"dispatch_unreadable":"dispatch",row,g);
