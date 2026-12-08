@@ -1,0 +1,48 @@
+name: Export static OCR runtime
+on:
+  push:
+    branches: [surgery-expert-v1]
+    paths: ['.github/workflows/static-ocr-runtime-export.yml']
+  workflow_dispatch:
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Download pinned offline wheels
+        run: |
+          mkdir -p runtime/wheels
+          python -m pip download --only-binary=:all: --dest runtime/wheels rapidocr==3.10.0 onnxruntime==1.32.0 pillow
+          python -m pip install --no-index --find-links runtime/wheels rapidocr==3.10.0 onnxruntime==1.32.0 pillow
+      - name: Test clean static text and capture model assets
+        run: |
+          python - <<'PY'
+          import pathlib, shutil, time
+          from PIL import Image, ImageDraw, ImageFont
+          import rapidocr
+          from rapidocr import RapidOCR
+          engine=RapidOCR()
+          im=Image.new("RGB",(280,56),"white")
+          ImageDraw.Draw(im).text((8,8),"Reference 98.6",font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",28),fill="black")
+          im.save("/tmp/static-smoke.png")
+          result=engine("/tmp/static-smoke.png",use_det=False,use_cls=False,use_rec=True)
+          print("EXPORT_SMOKE",result.txts)
+          assert result.txts and result.txts[0]=="Reference 98.6"
+          root=pathlib.Path(rapidocr.__file__).resolve().parent
+          for model in root.rglob("*.onnx"):
+              out=pathlib.Path("runtime/package_assets")/model.relative_to(root)
+              out.parent.mkdir(parents=True,exist_ok=True)
+              shutil.copy2(model,out)
+              print("MODEL_ASSET",model.relative_to(root),model.stat().st_size)
+          PY
+          du -sh runtime
+          printf '%s\n' 'Python 3.13 Linux x86_64 wheels. No user images. Install with python -m pip install --no-index --find-links wheels rapidocr==3.10.0 onnxruntime==1.32.0 pillow. package_assets contains any ONNX files found in the installed package.' > runtime/README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: static-ocr-runtime-cp313
+          path: runtime/
+          compression-level: 0
+          retention-days: 3
